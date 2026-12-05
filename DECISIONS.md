@@ -803,3 +803,23 @@ revoir**. Ce fichier ne remplace pas `FEUILLE_DE_ROUTE.md` : il en explique les 
   n'y en a pas encore. La tâche quotidienne `avances_non_payees` les recense et garde leur nombre
   dans son message : elle n'envoie rien d'elle-même, car la relance reste un geste du
   professionnel.
+
+## D21 — Lot 15 : code de référence et diagnostic des sources
+
+- **Ordre et code tolérant déjà tenus.** L'ordre de rapprochement (lien direct, saisie depuis le
+  RDV, code de référence, score) et la comparaison du code après normalisation (espaces, tirets,
+  ponctuation, casse) existaient depuis le lot 5. Le lot 15 les fixe par des tests nommés :
+  - un code trouvé dans le libellé, la description ou une note de métadonnées ;
+  - le code d'un autre professionnel ignoré ;
+  - deux codes dans le même libellé ne tranchent pas : on passe au score.
+- **Diagnostic des sources** (`GET /api/diagnostic-sources/?du=&au=`). Fenêtre par défaut : les
+  90 derniers jours.
+  - Il porte sur les paiements encaissés affectables de la période.
+  - Un paiement qui a plusieurs affectations validées compte une seule fois, pour sa première
+    méthode dans l'ordre de rapprochement.
+  - Les paiements non affectés sont classés « en suggestion » ou « sans candidat ».
+  - Un conseil propre à la source s'affiche quand moins de la moitié de ses paiements s'affectent
+    automatiquement (lien, saisie, code ou score).
+- **Écran de clôture.** Il affiche le code de référence du RDV, avec un bouton « Copier le code »
+  (presse-papiers) à transmettre au client pour un virement ou un paiement SumUp. Le code est
+  ajouté à la réponse `GET /api/rdv/{id}/cloture/`.

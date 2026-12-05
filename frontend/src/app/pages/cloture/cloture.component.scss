@@ -27,3 +27,7 @@
 .grille-paiement { display: grid; grid-template-columns: 1fr 1fr; gap: 0 var(--space-4); max-width: 520px; }
 @media (max-width: 899px) { .grille-paiement { grid-template-columns: 1fr; } }
 .ligne-sortie { display: flex; gap: var(--space-2); align-items: center; flex-wrap: wrap; margin-bottom: var(--space-2); input { min-height: 44px; max-width: 8rem; } .nom { flex: 1 1 12rem; } .btn { min-height: 44px; } }
+
+.code-ref { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); }
+.code-ref .btn { min-height: 44px; }
+.code-ref .mono { font-family: var(--font-mono); letter-spacing: .08em; }

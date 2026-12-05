@@ -5,6 +5,13 @@
       <h1>Clôturer le rendez-vous</h1>
       <p class="subtitle">Un seul geste : prestations faites, produits consommés, paiement, avance déduite.</p>
     </div>
+    @if (ecran(); as e) {
+      <div class="code-ref">
+        <span class="mute">Code de référence</span> <strong class="mono">{{ e.code_reference }}</strong>
+        <button class="btn btn-ghost" type="button" (click)="copierCode(e.code_reference)">Copier le code</button>
+        @if (codeCopie()) { <span class="success-msg" role="status">{{ codeCopie() }}</span> }
+      </div>
+    }
   </div>
 
   @if (ctx.lectureSeule()) {

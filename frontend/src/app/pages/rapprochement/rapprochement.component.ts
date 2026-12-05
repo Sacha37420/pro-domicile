@@ -4,7 +4,8 @@ import { RouterLink } from '@angular/router';
 import { AccueilService } from '../../core/accueil.service';
 import { ContexteService } from '../../core/contexte.service';
 import { messageErreur } from '../../core/erreurs';
-import { Affectation, CandidatRapprochement, LIBELLES_MOYEN, LIBELLES_STATUT, Paiement } from '../../core/modeles';
+import { Affectation, CandidatRapprochement, DiagnosticSources, LIBELLES_METHODE, LIBELLES_MOYEN, LIBELLES_STATUT, MethodeAffectation,
+         Paiement } from '../../core/modeles';
 import { PaiementsService } from '../../core/paiements.service';
 import { DateHeurePipe, EurosPipe } from '../../shared/format';
 
@@ -77,9 +78,33 @@ import { DateHeurePipe, EurosPipe } from '../../shared/format';
       </div>
     }
   </section>
+
+  @if (diagnostic(); as d) {
+    <section class="card bloc diag" aria-labelledby="t-diag">
+      <h2 id="t-diag" class="titre-carte">Diagnostic des sources</h2>
+      <p class="mute">Paiements encaissés depuis le {{ d.du }} : comment chacun a trouvé son rendez-vous (dans l'ordre : lien, saisie depuis le RDV, code de référence, score).</p>
+      @if (!d.par_source.length) { <p class="empty-msg">Aucun paiement sur la période.</p> }
+      @else {
+        <table>
+          <thead><tr><th>Source</th><th>Paiements</th><th>Affectés</th>@for (m of methodes; track m[0]) { <th>{{ m[1] }}</th> }<th>En suggestion</th><th>Non affectés</th></tr></thead>
+          <tbody>
+            @for (s of d.par_source; track s.source) {
+              <tr>
+                <td>{{ s.libelle }}</td><td>{{ s.paiements }}</td><td>{{ s.taux_affectation_pct }} %</td>
+                @for (m of methodes; track m[0]) { <td>{{ s.par_methode[m[0]].nombre }} <span class="mute">({{ s.par_methode[m[0]].pct }} %)</span></td> }
+                <td>{{ s.en_suggestion }}</td><td>{{ s.non_affectes }}</td>
+              </tr>
+              @if (s.conseil) { <tr><td colspan="10" class="mute">Conseil — {{ s.libelle }} : {{ s.conseil }}</td></tr> }
+            }
+          </tbody>
+        </table>
+      }
+    </section>
+  }
 </div>`,
   styles: [`
 .bloc { margin-bottom: var(--space-4); }
+.diag { overflow-x: auto; }
 .titre-carte { font-size: var(--text-lg); margin-bottom: var(--space-3); }
 .liste { list-style: none; margin: 0; padding: 0; }
 .liste li, .candidat { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) 0; border-bottom: 1px solid var(--border); }
@@ -104,6 +129,8 @@ export class RapprochementComponent implements OnInit {
   protected erreur = signal('');
   protected message = signal('');
   protected saisies: Record<number, string> = {};
+  protected diagnostic = signal<DiagnosticSources | null>(null);
+  protected methodes = Object.entries(LIBELLES_METHODE) as [MethodeAffectation, string][];
 
   ngOnInit(): void { this.charger(); }
 
@@ -113,6 +140,7 @@ export class RapprochementComponent implements OnInit {
       next: r => { this.paiements.set(r.paiements); this.candidats.set(r.candidats); this.total.set(r.count); },
       error: e => this.erreur.set(messageErreur(e)),
     });
+    this.api.diagnosticSources().subscribe({ next: d => this.diagnostic.set(d), error: () => {} });
     this.accueil.rafraichirCompteur();
   }
 

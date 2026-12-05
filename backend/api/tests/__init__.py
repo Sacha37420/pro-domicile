@@ -26,3 +26,4 @@ from .test_risques import *  # noqa: F401,F403
 from .test_tva import *  # noqa: F401,F403
 from .test_rentabilite import *  # noqa: F401,F403
 from .test_liens_paiement import *  # noqa: F401,F403
+from .test_rapprochement_code import *  # noqa: F401,F403

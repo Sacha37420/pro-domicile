@@ -53,6 +53,13 @@ export class ClotureComponent implements OnInit {
   protected etapes = ETAPES;
   protected etape = signal(0);
   protected ecran = signal<EcranCloture | null>(null);
+  protected codeCopie = signal('');
+
+  /** Le client met ce code dans le libellé de son virement ou de son paiement : il s'affecte seul. */
+  copierCode(code: string): void {
+    navigator.clipboard?.writeText(code).then(() => this.codeCopie.set('Code copié.'),
+                                              () => this.codeCopie.set(`Code : ${code}`));
+  }
   protected lignes = signal<LigneSaisie[]>([]);
   protected prestations = signal<Prestation[]>([]);
   protected ajout: number | null = null;

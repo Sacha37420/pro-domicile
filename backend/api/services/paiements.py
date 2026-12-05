@@ -1,7 +1,7 @@
 """Paiements : création chaînée, affectations bornées, rapprochement, avances, À traiter."""
 import re
 import uuid
-from datetime import timedelta
+from datetime import datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 
 from django.db import connection, transaction
@@ -555,3 +555,52 @@ def synthese_client(client, avec_risque=True) -> dict:
                          'matières, commission, frais, trajets, risque, part des charges fixes) ; détail de chaque RDV '
                          'dans « Expliquer » (marge_rdv).'),
     }
+
+
+# ── Diagnostic des sources ───────────────────────────────────────────────────
+METHODES_ORDRE = ('lien_direct', 'saisie_depuis_rdv', 'code_reference', 'score_auto', 'manuelle')
+CONSEILS = {
+    'stripe': 'Créez vos liens de paiement depuis le RDV : ils portent le RDV et s’affectent seuls.',
+    'sumup': 'Saisissez le code de référence du RDV dans la description du paiement SumUp.',
+    'manuel': 'Saisissez le paiement depuis l’écran du RDV (ou de la clôture) : il s’y affecte directement.',
+    'wecasa_releve': 'Le relevé Wecasa se répartit sur les RDV de la période : vérifiez les suggestions.',
+    'zen_agenda': 'Demandez au client de mettre le code de référence dans le libellé du virement.',
+}
+
+
+def diagnostic_sources(owner_email: str, du=None, au=None) -> dict:
+    """Part des paiements affectés par méthode, pour chaque source (paiements encaissés affectables de la période)."""
+    au = au or timezone.localdate()
+    du = du or au - timedelta(days=90)
+    debut = timezone.make_aware(datetime.combine(du, datetime.min.time()))
+    fin = timezone.make_aware(datetime.combine(au + timedelta(days=1), datetime.min.time()))
+    paiements = (Paiement.objects.filter(owner_email=owner_email, statut='encaisse', montant_brut__gt=0,
+                                         date_encaissement__gte=debut, date_encaissement__lt=fin)
+                 .exclude(nature__in=NATURES_SANS_RDV).prefetch_related('affectations'))
+    par_source: dict = {}
+    for p in paiements:
+        s = par_source.setdefault(p.source, {'source': p.source, 'libelle': p.get_source_display(), 'paiements': 0,
+                                             'affectes': 0, 'en_suggestion': 0, 'non_affectes': 0,
+                                             'par_methode': {m: 0 for m in METHODES_ORDRE}})
+        s['paiements'] += 1
+        validees = [a for a in p.affectations.all() if a.validee]
+        if validees:
+            s['affectes'] += 1
+            premiere = min(validees, key=lambda a: METHODES_ORDRE.index(a.methode))
+            s['par_methode'][premiere.methode] += 1
+        elif any(a.rejetee_le is None for a in p.affectations.all()):
+            s['en_suggestion'] += 1
+        else:
+            s['non_affectes'] += 1
+    out = []
+    for s in par_source.values():
+        n = s['paiements']
+        s['taux_affectation_pct'] = arrondi(Decimal(s['affectes']) * 100 / n) if n else ZERO
+        s['par_methode'] = {m: {'nombre': c, 'pct': arrondi(Decimal(c) * 100 / n) if n else ZERO}
+                            for m, c in s['par_methode'].items()}
+        automatiques = s['par_methode']['lien_direct']['nombre'] + s['par_methode']['saisie_depuis_rdv']['nombre'] \
+            + s['par_methode']['code_reference']['nombre']
+        s['conseil'] = CONSEILS.get(s['source'], '') if n and automatiques * 2 < n else ''
+        out.append(s)
+    out.sort(key=lambda s: -s['paiements'])
+    return {'du': du, 'au': au, 'par_source': out}

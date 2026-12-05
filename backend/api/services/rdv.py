@@ -275,7 +275,7 @@ def preparer_cloture(rdv: RendezVous) -> dict:
     reste à payer, paiements candidats (ces trois derniers sont remplis par leurs lots)."""
     from ..serializers.rdv import LigneRdvSerializer
     donnees = {
-        'statut': rdv.statut,
+        'statut': rdv.statut, 'code_reference': rdv.code_reference,
         'cloturable': rdv.statut in TRANSITIONS['cloturer'][0],
         'lignes': LigneRdvSerializer(rdv.lignes.select_related('prestation', 'variante'), many=True).data,
         'montant_attendu_ttc': montant_attendu(rdv),

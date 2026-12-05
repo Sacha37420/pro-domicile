@@ -75,7 +75,7 @@ export interface RendezVous {
 }
 export interface ReouvertureRdv { id: number; motif: string; rouvert_le: string; rouvert_par: string; }
 export interface EcranCloture {
-  statut: StatutRdv; cloturable: boolean; lignes: LigneRdv[]; montant_attendu_ttc: Montant; avance_demandee: Montant;
+  statut: StatutRdv; code_reference: string; cloturable: boolean; lignes: LigneRdv[]; montant_attendu_ttc: Montant; avance_demandee: Montant;
   avance_payee: Montant; reste_a_payer: Montant; sorties_stock: unknown[]; paiements_candidats: unknown[]; bons: unknown[];
 }
 export interface ResultatCloture { statut: StatutRdv; facture: number | null; reste_a_payer: Montant; }
@@ -438,3 +438,15 @@ export interface SimulationPrix {
 }
 export interface TermeExplication { libelle: string; valeur: Montant | number | string; source: string; formule?: string; }
 export interface Explication { calcul: string; id: string; total: Montant | null; formule: string; termes: TermeExplication[]; unite?: string; }
+
+// ── Diagnostic des sources (lot 15) ──
+export type MethodeAffectation = 'lien_direct' | 'saisie_depuis_rdv' | 'code_reference' | 'score_auto' | 'manuelle';
+export const LIBELLES_METHODE: Record<MethodeAffectation, string> = {
+  lien_direct: 'Lien de paiement', saisie_depuis_rdv: 'Saisie depuis le RDV', code_reference: 'Code de référence',
+  score_auto: 'Score', manuelle: 'Manuelle',
+};
+export interface DiagnosticSource {
+  source: string; libelle: string; paiements: number; affectes: number; en_suggestion: number; non_affectes: number;
+  taux_affectation_pct: Montant; par_methode: Record<MethodeAffectation, { nombre: number; pct: Montant }>; conseil: string;
+}
+export interface DiagnosticSources { du: string; au: string; par_source: DiagnosticSource[]; }

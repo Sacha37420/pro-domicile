@@ -131,6 +131,17 @@ class AffectationsApiTests(ApiTestCase):
         self.assertEqual(candidats[0]['rendez_vous'], self.r.pk)
         self.assertTrue(candidats[0]['raisons'])
 
+    def test_get_diagnostic_sources(self):
+        f.affectation(self.p, self.r, methode='saisie_depuis_rdv')
+        f.paiement(montant='12.00')  # non affecté
+        rep = self.verifier_route('GET', '/api/diagnostic-sources/', attendu=200)
+        manuel = rep.data['par_source'][0]
+        self.assertEqual((manuel['source'], manuel['paiements'], manuel['affectes'], manuel['non_affectes']),
+                         ('manuel', 2, 1, 1))
+        self.assertEqual(manuel['par_methode']['saisie_depuis_rdv'], {'nombre': 1, 'pct': Decimal('50.00')})
+        self.assertEqual(self.pro().get('/api/diagnostic-sources/?du=hier').status_code, 400)
+        self.assertEqual(self.comptable().get('/api/diagnostic-sources/').status_code, 200)
+
 
 @mock.patch.object(storage_client, 'deposer', side_effect=lambda o, c, b, t: c)
 class FacturesApiTests(ApiTestCase):

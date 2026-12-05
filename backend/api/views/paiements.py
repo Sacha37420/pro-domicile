@@ -172,6 +172,20 @@ class AnnulationViewSet(ProViewSet):
         serializer.save(date=timezone.now(), montant_concerne=svc.avance_payee(rdv))
 
 
+class DiagnosticSourcesView(AccesMixin, APIView):
+    """Diagnostic par source : part des paiements affectés par méthode (lien, saisie, code, score, manuelle)."""
+
+    def get(self, request):
+        from datetime import date
+        q = request.query_params
+        try:
+            du = date.fromisoformat(q['du']) if q.get('du') else None
+            au = date.fromisoformat(q['au']) if q.get('au') else None
+        except ValueError:
+            raise ValidationError({'du': 'Date attendue (AAAA-MM-JJ).'})
+        return Response(svc.diagnostic_sources(self.acces().owner_email, du, au))
+
+
 class RapprochementView(AccesMixin, APIView):
     """Paiements non affectés à gauche, RDV candidats notés à droite (score, raisons)."""
 

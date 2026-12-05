@@ -57,6 +57,7 @@ urlpatterns = [
     path('profil/prestations-proposees/', socle.PrestationsProposeesView.as_view()),
     path('aujourdhui/', rdv.AujourdhuiView.as_view()),
     path('rapprochement/', paiements.RapprochementView.as_view()),
+    path('diagnostic-sources/', paiements.DiagnosticSourcesView.as_view()),
     path('a-traiter/', paiements.ATraiterView.as_view()),
     path('reservations-payees/', paiements.ReservationsPayeesView.as_view()),
     path('exports/<str:objet>/', imports.ExportView.as_view()),

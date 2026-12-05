@@ -955,21 +955,21 @@ python manage.py test
 - Essai `preview_deploy` (job f32bb981fcea3687) : succeeded, backend et frontend running ; migration `0021_liens_paiement` appliquée, table `api_lienpaiement` présente au schéma d'essai ; sans jeton : 403 sur rdv/1/lien-paiement/ ; page /dev-sacha/a-traiter : 200.
 - Non vérifié ici : création d'un vrai lien Stripe (aucune clé Stripe dans l'essai ; la clé du professionnel doit avoir l'écriture « Prices » et « Payment Links », D20).
 
-## Lot 15 — Rapprochement par code de référence et diagnostic des sources   ·   statut : à faire
+## Lot 15 — Rapprochement par code de référence et diagnostic des sources   ·   statut : livré
 **Objectif :** Le code de référence du RDV est reconnu dans tout libellé ; l'ordre de rapprochement complet est appliqué ; diagnostic par source.
 **Tâches :**
-- [ ] Toute route reste derrière `api/authentication.py` (jeton du client de l'app, groupes requis) ; chaque vue déclare qui a le droit de lire ou modifier quoi
-- [ ] Bouton « copier le code » sur l'écran de clôture ; carte « Diagnostic des sources » sur Rapprochement
-- [ ] `GET /api/diagnostic-sources/` — traitement propre sur `Affectation` : Diagnostic par source : part des paiements affectés par méthode (lien, saisie, code, score, manuelle). — réponse : par_source (json)
-- [ ] Règle « Ordre de rapprochement » : Pour chaque paiement entrant, dans cet ordre : 1) identifiant du RDV dans les métadonnées (lien_direct) ; 2) paiement saisi depuis l'écran d'un RDV (saisie_depuis_rdv) ; 3) code de référence du RDV trouvé dans la description, la note ou le libellé (en ignorant espaces, tirets et casse) (code_reference) ; 4) score. Chaque affectation garde sa méthode et sa raison. (nature invariant ; porte sur `Affectation` ; tenue par `POST /api/webhooks/stripe/{jeton}/`, `POST /api/paiements/manuel/`) — appliquée côté serveur (jamais seulement dans l'interface)
-- [ ] Règle « Code de référence tolérant » : Le code de référence d'un RDV est reconnu dans un libellé, une description ou un message malgré les espaces, tirets et la casse (comparaison après normalisation). (nature invariant ; porte sur `Paiement` ; tenue par `POST /api/paiements/manuel/`, `POST /api/webhooks/stripe/{jeton}/`) — appliquée côté serveur (jamais seulement dans l'interface)
+- [x] Toute route reste derrière `api/authentication.py` (jeton du client de l'app, groupes requis) ; chaque vue déclare qui a le droit de lire ou modifier quoi
+- [x] Bouton « copier le code » sur l'écran de clôture ; carte « Diagnostic des sources » sur Rapprochement
+- [x] `GET /api/diagnostic-sources/` — traitement propre sur `Affectation` : Diagnostic par source : part des paiements affectés par méthode (lien, saisie, code, score, manuelle). — réponse : par_source (json)
+- [x] Règle « Ordre de rapprochement » : Pour chaque paiement entrant, dans cet ordre : 1) identifiant du RDV dans les métadonnées (lien_direct) ; 2) paiement saisi depuis l'écran d'un RDV (saisie_depuis_rdv) ; 3) code de référence du RDV trouvé dans la description, la note ou le libellé (en ignorant espaces, tirets et casse) (code_reference) ; 4) score. Chaque affectation garde sa méthode et sa raison. (nature invariant ; porte sur `Affectation` ; tenue par `POST /api/webhooks/stripe/{jeton}/`, `POST /api/paiements/manuel/`) — appliquée côté serveur (jamais seulement dans l'interface)
+- [x] Règle « Code de référence tolérant » : Le code de référence d'un RDV est reconnu dans un libellé, une description ou un message malgré les espaces, tirets et la casse (comparaison après normalisation). (nature invariant ; porte sur `Paiement` ; tenue par `POST /api/paiements/manuel/`, `POST /api/webhooks/stripe/{jeton}/`) — appliquée côté serveur (jamais seulement dans l'interface)
 **Tests à passer avant de clore le lot :**
-- [ ] `python manage.py test api.tests.AffectationsApiTests` passe : `GET /api/diagnostic-sources/` : réponse attendue pour un membre du groupe pro-domicile ; refus sans jeton ; refus (403) d'un jeton émis pour un autre client (`azp`) ; refus (403) d'un compte hors des groupes requis
-- [ ] `python manage.py test api.tests.OrdreDeRapprochementRuleTests` passe (le cas permis passe, le cas interdit est refusé avec un message clair)
-- [ ] `python manage.py test api.tests.CodeDeReferenceTolerantRuleTests` passe (le cas permis passe, le cas interdit est refusé avec un message clair)
-- [ ] `npm run build` du frontend sans erreur ; aucune couleur en dur dans les composants
-- [ ] Essai construit (`preview_deploy`) et servi sans erreur ; résultat noté sous « Vérifié le »
-**Vérifié le :**
+- [x] `python manage.py test api.tests.AffectationsApiTests` passe : `GET /api/diagnostic-sources/` : réponse attendue pour un membre du groupe pro-domicile ; refus sans jeton ; refus (403) d'un jeton émis pour un autre client (`azp`) ; refus (403) d'un compte hors des groupes requis
+- [x] `python manage.py test api.tests.OrdreDeRapprochementRuleTests` passe (le cas permis passe, le cas interdit est refusé avec un message clair)
+- [x] `python manage.py test api.tests.CodeDeReferenceTolerantRuleTests` passe (le cas permis passe, le cas interdit est refusé avec un message clair)
+- [x] `npm run build` du frontend sans erreur ; aucune couleur en dur dans les composants
+- [x] Essai construit (`preview_deploy`) et servi sans erreur ; résultat noté sous « Vérifié le »
+**Vérifié le :** 2026-12-05 — suite backend complète en local (`runtests.sh`, 1314 tests) : OK ; tests nommés du lot (`tests_du_lot.sh 15` : AffectationsApiTests, OrdreDeRapprochementRuleTests, CodeDeReferenceTolerantRuleTests, 17 tests) : OK ; `npx ng build` sans erreur (avertissements connus : budget app.scss, modules CommonJS keycloak-js) ; aucune couleur en dur (grep) ; essai `preview_deploy` job 86da789f1f2eeeb2 réussi : `/dev-sacha-api/api/diagnostic-sources/` répond 403 sans jeton, `/dev-sacha/paiements/rapprochement` 200. Parcours navigateur connecté non fait (D5).
 
 ## Lot 16 — Écriture d'agenda, Outlook, iCal   ·   statut : à faire
 **Objectif :** Quand l'app fait foi, les RDV sont écrits dans l'agenda ; Outlook et iCal sont connectables ; guides Outlook et iCal rédigés.

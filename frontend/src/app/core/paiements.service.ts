@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { Api } from './api';
 import {
+  DiagnosticSources,
   Affectation, Annulation, AnnulationProposee, ElementATraiter, Facture, Page, Paiement, Rapprochement, Reservation,
   VerificationChaine,
 } from './modeles';
@@ -33,6 +34,9 @@ export class PaiementsService {
     return this.api.post<Affectation[]>('affectations/', { paiement, repartition });
   }
   supprimerAffectation(id: number) { return this.api.delete(`affectations/${id}/`); }
+  diagnosticSources(du?: string, au?: string) {
+    return this.api.get<DiagnosticSources>('diagnostic-sources/', { ...(du ? { du } : {}), ...(au ? { au } : {}) });
+  }
   rapprochement(page = 1) { return this.api.get<Rapprochement>('rapprochement/', { page }); }
 
   aTraiter(type?: string) { return this.api.get<{ total: number; elements: ElementATraiter[] }>('a-traiter/', { type }); }
