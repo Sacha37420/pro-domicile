@@ -167,8 +167,9 @@
           <dt>Avance payée</dt><dd class="mono">{{ r.avance_payee | euros }}</dd>
           <dt>Commission attendue</dt><dd class="mono">{{ r.commission_attendue | euros }}</dd>
         </dl>
-        <p class="mute">Les paiements rattachés apparaîtront ici avec le module de paiements.</p>
       </section>
+
+      <app-lien-paiement [rdv]="r.id" [actif]="!['cloture', 'annule', 'non_honore', 'ignore'].includes(r.statut)" />
     </div>
 
     <section class="card" aria-labelledby="t-lignes">

@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { Api } from './api';
-import { EcranCloture, LigneRdv, Page, RendezVous, ReouvertureRdv, ResultatCloture } from './modeles';
+import { EcranCloture, LienPaiement, LigneRdv, NatureLien, Page, RendezVous, ReouvertureRdv, ResultatCloture } from './modeles';
 
 export interface NouvelleLigne { prestation: number; variante?: number | null; quantite?: number; remise?: string; }
 export interface CorpsCloture {
@@ -13,6 +13,12 @@ export interface CorpsCloture {
 @Injectable({ providedIn: 'root' })
 export class RendezVousService {
   private api = inject(Api);
+
+  liensPaiement(id: number) { return this.api.get<LienPaiement[]>(`rdv/${id}/lien-paiement/`); }
+  creerLienPaiement(id: number, corps: { nature?: NatureLien; montant?: string; envoyer_email?: boolean }) {
+    return this.api.post<LienPaiement>(`rdv/${id}/lien-paiement/`, corps);
+  }
+  renvoyerLienPaiement(id: number, lien: number) { return this.api.post<LienPaiement>(`rdv/${id}/lien-paiement/`, { renvoyer: lien }); }
 
   lister(params: { du?: string; au?: string; statut?: string; client?: number; page?: number; taille?: number } = {}) {
     return this.api.get<Page<RendezVous>>('rdv/', params);

@@ -764,3 +764,42 @@ revoir**. Ce fichier ne remplace pas `FEUILLE_DE_ROUTE.md` : il en explique les 
   `--accent`. Une marge négative part d'un zéro central, en `--text-mute`. Pas de légende (une
   seule série), une valeur au bout de chaque barre, et une info-bulle (CA, coût, marge %) au
   survol et au focus. Le tableau « Détail » sert de vue tabulaire.
+
+## D20 — Lot 14 : liens Stripe depuis le RDV
+
+- **Forme du lien.** On utilise un Stripe Payment Link à usage unique
+  (`restrictions[completed_sessions][limit]=1`), avec la page de confirmation hébergée par Stripe.
+  Pas de Checkout Session :
+  - elle expire au bout de 24 h au plus, alors qu'une avance se relance jusqu'à 48 h avant ;
+  - elle exige une URL de retour, et l'app n'a aucune page publique (tout est derrière Keycloak).
+- **Création.** Un prix est d'abord créé (`POST /v1/prices`, nom « Arrhes — RDV du … (réf. CODE) »),
+  puis le lien.
+  - Métadonnées `rendez_vous_id`, `code` et `nature` sur le lien et sur le paiement
+    (`payment_intent_data[metadata]`).
+  - La nature et son explication (arrhes : art. 1590 du Code civil ; acompte : engagement ferme)
+    sont écrites sur la page de paiement (`custom_text`) et sur la confirmation.
+  - Chaque appel porte une clé d'idempotence. En cas d'erreur, un message fixe est rendu, jamais
+    l'URL ni le corps de la réponse.
+- **Clé Stripe.** Les liens exigent l'écriture sur « Prices » et « Payment Links », alors que la clé
+  du lot 8 est en lecture (D14). Une clé sans ces droits (403) donne un message qui dit quels droits
+  ajouter. **Action du développeur ou du professionnel** : étendre la clé restreinte.
+- **Lien enregistré** : modèle `LienPaiement` ajouté (RDV, nature, montant, identifiant Stripe, URL,
+  envoyé le).
+  - Au paiement, le lien enregistré fournit le RDV et la nature, même si Stripe ne recopiait pas
+    les métadonnées du lien sur la session.
+  - L'affectation en lien direct, certaine et validée, passe ensuite par le rapprochement existant
+    (lot 5).
+  - « Renvoyer » renvoie le même lien par email, sans en créer un autre.
+- **Montants.**
+  - Par défaut : l'avance restante (demandée − payée), à la nature du RDV, sinon celle du profil,
+    sinon arrhes. Pour le solde : le reste à payer.
+  - Montant ≤ 0 ou supérieur au reste à payer : 400.
+  - RDV clôturé, annulé, non honoré ou ignoré : 409. Stripe non connecté : 409.
+  - Le comptable peut lire les liens, mais ne les crée pas.
+- **Email.** `send_mail` de Django, au client du RDV, avec le lien, la nature et son explication.
+  Un client sans email : 400 (« copiez le lien »).
+- **Relance.** « À traiter » (calculé à chaque lecture) montre les avances non payées à moins de
+  `delai_relance_avance_heures`, avec un bouton « Renvoyer le lien », ou « Envoyer un lien » s'il
+  n'y en a pas encore. La tâche quotidienne `avances_non_payees` les recense et garde leur nombre
+  dans son message : elle n'envoie rien d'elle-même, car la relance reste un geste du
+  professionnel.

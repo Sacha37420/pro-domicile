@@ -5,6 +5,7 @@ import { AccueilService } from '../../core/accueil.service';
 import { messageErreur } from '../../core/erreurs';
 import { BADGE_GRAVITE, ElementATraiter } from '../../core/modeles';
 import { PaiementsService } from '../../core/paiements.service';
+import { RendezVousService } from '../../core/rendez-vous.service';
 
 const TYPES: { valeur: string; libelle: string }[] = [
   { valeur: '', libelle: 'Tout' },
@@ -35,6 +36,7 @@ const TYPES: { valeur: string; libelle: string }[] = [
     </div>
   </div>
   @if (erreur()) { <p class="error-msg" role="alert">{{ erreur() }}</p> }
+  @if (info()) { <p class="success-msg" role="status">{{ info() }}</p> }
   <section class="card">
     @if (!elements().length && !erreur()) { <p class="empty-msg">Rien à traiter. Tout est à jour.</p> }
     <ul class="liste">
@@ -42,6 +44,9 @@ const TYPES: { valeur: string; libelle: string }[] = [
         <li>
           <span class="badge" [class]="badge[e.gravite] || 'badge-gray'">{{ e.gravite }}</span>
           <span class="texte">{{ e.texte }}</span>
+          @if (e.action?.type === 'renvoyer_lien_paiement' && e.action?.email_client) {
+            <button class="btn btn-secondary" type="button" (click)="envoyerLien(e)">{{ e.action?.lien_id ? 'Renvoyer le lien' : 'Envoyer un lien' }}</button>
+          }
           <a class="btn btn-ghost" [routerLink]="e.lien">Ouvrir</a>
         </li>
       }
@@ -67,8 +72,21 @@ export class ATraiterComponent implements OnInit {
   protected elements = signal<ElementATraiter[]>([]);
   protected total = signal(0);
   protected erreur = signal('');
+  protected info = signal('');
+  private rdvApi = inject(RendezVousService);
 
   ngOnInit(): void { this.charger(); }
+
+  /** Relance d'une avance non payée : renvoie le dernier lien, ou en crée un et l'envoie. */
+  envoyerLien(e: ElementATraiter): void {
+    const a = e.action;
+    if (!a) return;
+    const appel = a.lien_id ? this.rdvApi.renvoyerLienPaiement(a.rdv, a.lien_id) : this.rdvApi.creerLienPaiement(a.rdv, { envoyer_email: true });
+    appel.subscribe({
+      next: () => { this.info.set('Lien de paiement envoyé au client.'); this.erreur.set(''); this.charger(); },
+      error: err => { this.erreur.set(messageErreur(err)); this.info.set(''); },
+    });
+  }
 
   charger(): void {
     this.api.aTraiter(this.type || undefined).subscribe({

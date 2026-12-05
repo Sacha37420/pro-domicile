@@ -932,23 +932,28 @@ python manage.py test
 - Essai `preview_deploy` (job 5e6dd2e1f978a3d3) : succeeded, backend et frontend running ; migration `0020_charges` appliquée au schéma d'essai ; sans jeton : 403 sur charges-fixes/, rentabilite/?axe=mois, rentabilite/simulation-prix/, explications/marge_rdv/1/ ; page /dev-sacha/rentabilite : 200.
 - Non vérifié ici (D5) : la page /rentabilite dans un navigateur connecté (clair/sombre, 900 px) — à faire par le développeur.
 
-## Lot 14 — Liens Stripe depuis le RDV   ·   statut : à faire
+## Lot 14 — Liens Stripe depuis le RDV   ·   statut : livré
 **Objectif :** Le RDV génère ses liens de paiement Stripe (avance, solde), affectés directement ; relance des avances non payées.
 **Tâches :**
-- [ ] Toute route reste derrière `api/authentication.py` (jeton du client de l'app, groupes requis) ; chaque vue déclare qui a le droit de lire ou modifier quoi
-- [ ] Bouton « Lien de paiement » sur la fiche RDV et renvoi par email depuis « À traiter »
-- [ ] `POST /api/rdv/{id}/lien-paiement/` — traitement propre sur `RendezVous` : Crée un lien de paiement Stripe pour ce RDV (avance ou solde), avec l'identifiant et le code de référence du RDV dans les métadonnées ; la nature (arrhes/acompte, arrhes par défaut) est écrite sur la page de paiement. Refusé si le RDV est clôturé ou annulé, ou sans connexion Stripe connectée. — corps reçu : nature (enum), montant (decimal), envoyer_email (bool) ; réponse : url (url), nature (enum), montant (decimal)
-- [ ] Règle « Liens de paiement générés depuis le RDV » : Les liens Stripe (avance de réservation, solde) sont créés depuis le RDV avec son identifiant et son code dans les métadonnées : le paiement reçu est affecté en lien_direct, certain, validé. (nature side_effect ; porte sur `RendezVous` ; tenue par `POST /api/rdv/{id}/lien-paiement/`, `POST /api/webhooks/stripe/{jeton}/`) — appliquée côté serveur (jamais seulement dans l'interface)
-- [ ] Règle « Relance des avances non payées » : Une avance demandée et non payée delai_relance_avance_heures (48 h par défaut) avant le début du RDV apparaît dans « À traiter », avec un bouton pour renvoyer le lien de paiement par email. (nature side_effect ; porte sur `RendezVous` ; tenue par `POST /api/rdv/{id}/lien-paiement/`) — appliquée côté serveur (jamais seulement dans l'interface)
-- [ ] Tâche de fond `avances_non_payees` (scheduled, déclenchée par `every:1d`, sur `RendezVous`) : Place dans « À traiter » les avances demandées non payées à moins de delai_relance_avance_heures du RDV.
+- [x] Toute route reste derrière `api/authentication.py` (jeton du client de l'app, groupes requis) ; chaque vue déclare qui a le droit de lire ou modifier quoi
+- [x] Bouton « Lien de paiement » sur la fiche RDV et renvoi par email depuis « À traiter »
+- [x] `POST /api/rdv/{id}/lien-paiement/` — traitement propre sur `RendezVous` : Crée un lien de paiement Stripe pour ce RDV (avance ou solde), avec l'identifiant et le code de référence du RDV dans les métadonnées ; la nature (arrhes/acompte, arrhes par défaut) est écrite sur la page de paiement. Refusé si le RDV est clôturé ou annulé, ou sans connexion Stripe connectée. — corps reçu : nature (enum), montant (decimal), envoyer_email (bool) ; réponse : url (url), nature (enum), montant (decimal)
+- [x] Règle « Liens de paiement générés depuis le RDV » : Les liens Stripe (avance de réservation, solde) sont créés depuis le RDV avec son identifiant et son code dans les métadonnées : le paiement reçu est affecté en lien_direct, certain, validé. (nature side_effect ; porte sur `RendezVous` ; tenue par `POST /api/rdv/{id}/lien-paiement/`, `POST /api/webhooks/stripe/{jeton}/`) — appliquée côté serveur (jamais seulement dans l'interface)
+- [x] Règle « Relance des avances non payées » : Une avance demandée et non payée delai_relance_avance_heures (48 h par défaut) avant le début du RDV apparaît dans « À traiter », avec un bouton pour renvoyer le lien de paiement par email. (nature side_effect ; porte sur `RendezVous` ; tenue par `POST /api/rdv/{id}/lien-paiement/`) — appliquée côté serveur (jamais seulement dans l'interface)
+- [x] Tâche de fond `avances_non_payees` (scheduled, déclenchée par `every:1d`, sur `RendezVous`) : Place dans « À traiter » les avances demandées non payées à moins de delai_relance_avance_heures du RDV.
 **Tests à passer avant de clore le lot :**
-- [ ] `python manage.py test api.tests.RendezVousApiTests` passe : `POST /api/rdv/{id}/lien-paiement/` : réponse attendue pour un membre du groupe pro-domicile ; refus sans jeton ; refus (403) d'un jeton émis pour un autre client (`azp`) ; refus (403) d'un compte hors des groupes requis
-- [ ] `python manage.py test api.tests.LiensDePaiementGeneresDepuisLeRDVRuleTests` passe (le cas permis passe, le cas interdit est refusé avec un message clair)
-- [ ] `python manage.py test api.tests.RelanceDesAvancesNonPayeesRuleTests` passe (le cas permis passe, le cas interdit est refusé avec un message clair)
-- [ ] `python manage.py test api.tests.AvancesNonPayeesJobTests` passe (la tâche lancée fait son travail hors de la requête ; son échec est enregistré et visible, jamais silencieux ; la file est simulée dans les tests)
-- [ ] `npm run build` du frontend sans erreur ; aucune couleur en dur dans les composants
-- [ ] Essai construit (`preview_deploy`) et servi sans erreur ; résultat noté sous « Vérifié le »
-**Vérifié le :**
+- [x] `python manage.py test api.tests.RendezVousApiTests` passe : `POST /api/rdv/{id}/lien-paiement/` : réponse attendue pour un membre du groupe pro-domicile ; refus sans jeton ; refus (403) d'un jeton émis pour un autre client (`azp`) ; refus (403) d'un compte hors des groupes requis
+- [x] `python manage.py test api.tests.LiensDePaiementGeneresDepuisLeRDVRuleTests` passe (le cas permis passe, le cas interdit est refusé avec un message clair)
+- [x] `python manage.py test api.tests.RelanceDesAvancesNonPayeesRuleTests` passe (le cas permis passe, le cas interdit est refusé avec un message clair)
+- [x] `python manage.py test api.tests.AvancesNonPayeesJobTests` passe (la tâche lancée fait son travail hors de la requête ; son échec est enregistré et visible, jamais silencieux ; la file est simulée dans les tests)
+- [x] `npm run build` du frontend sans erreur ; aucune couleur en dur dans les composants
+- [x] Essai construit (`preview_deploy`) et servi sans erreur ; résultat noté sous « Vérifié le »
+**Vérifié le :** 2026-12-05 —
+- `tests_du_lot.sh 14` (les 4 classes nommées : RendezVousApiTests, LiensDePaiementGeneresDepuisLeRDVRuleTests, RelanceDesAvancesNonPayeesRuleTests, AvancesNonPayeesJobTests) : 45 tests, OK (API Stripe et email simulés).
+- Suite complète `python manage.py test api.tests` : 1303 tests, OK.
+- `npx ng build` : sans erreur (avertissements connus) ; aucune couleur en dur dans pages/rdv/lien-paiement.component.ts.
+- Essai `preview_deploy` (job f32bb981fcea3687) : succeeded, backend et frontend running ; migration `0021_liens_paiement` appliquée, table `api_lienpaiement` présente au schéma d'essai ; sans jeton : 403 sur rdv/1/lien-paiement/ ; page /dev-sacha/a-traiter : 200.
+- Non vérifié ici : création d'un vrai lien Stripe (aucune clé Stripe dans l'essai ; la clé du professionnel doit avoir l'écriture « Prices » et « Payment Links », D20).
 
 ## Lot 15 — Rapprochement par code de référence et diagnostic des sources   ·   statut : à faire
 **Objectif :** Le code de référence du RDV est reconnu dans tout libellé ; l'ordre de rapprochement complet est appliqué ; diagnostic par source.

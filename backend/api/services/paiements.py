@@ -517,17 +517,9 @@ def suggestions_a_valider(owner_email, profil):
 
 @a_traiter.fournisseur
 def avances_non_payees(owner_email, profil):
-    delai = profil.delai_relance_avance_heures if profil else 48
-    maintenant = timezone.now()
-    out = []
-    for r in RendezVous.objects.filter(owner_email=owner_email, statut__in=['prevu', 'confirme'], avance_demandee__gt=0,
-                                       debut__gt=maintenant, debut__lte=maintenant + timedelta(hours=delai)
-                                       ).select_related('client'):
-        if avance_payee(r) < r.avance_demandee:
-            out.append({'type': 'avance_non_payee', 'gravite': 'urgent', 'module': 'avances',
-                        'texte': f'Avance de {r.avance_demandee} € non payée pour le RDV du '
-                                 f'{timezone.localtime(r.debut):%d/%m à %H:%M} ({r.client}).', 'lien': f'/rdv/{r.pk}'})
-    return out
+    """Règle « Relance des avances non payées » : avec l'action « renvoyer le lien de paiement »."""
+    from .liens_paiement import avances_a_relancer, element_relance
+    return [element_relance(r) for r in avances_a_relancer(owner_email, profil)]
 
 
 @a_traiter.fournisseur

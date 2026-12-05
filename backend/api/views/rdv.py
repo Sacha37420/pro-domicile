@@ -5,10 +5,11 @@ from django.db import transaction
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.decorators import action
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from ..erreurs import Conflit
 from ..models import AdresseClient, Client, LigneRdv, Prestation, RendezVous, VariantePrestation
 from ..serializers.rdv import (LigneRdvSerializer, ReouvertureRdvSerializer, RendezVousSerializer,
                                valider_ligne_depuis)
@@ -193,6 +194,32 @@ class RendezVousViewSet(ProViewSet):
                                                               context=self.get_serializer_context()).data
             reponse.data['issue_proposee'] = corps.get('_issue_proposee')
         return reponse
+
+    @action(detail=True, methods=['get', 'post'], url_path='lien-paiement')
+    def lien_paiement(self, request, pk=None):
+        """GET : liens déjà créés. POST : crée un lien de paiement Stripe (avance ou solde) ; `renvoyer` (id
+        d'un lien) le renvoie par email sans en créer un autre."""
+        from ..models import LienPaiement
+        from ..services import liens_paiement as svc_liens
+        from ..services.stripe import ErreurStripe
+        rdv = self.get_object()
+        if request.method == 'GET':
+            return Response([svc_liens.reponse(l) for l in rdv.liens_paiement.all()[:20]])
+        exiger_proprietaire(request)
+        d = request.data
+        renvoyer = d.get('renvoyer')
+        try:
+            if renvoyer:
+                lien = rdv.liens_paiement.filter(pk=renvoyer).first()
+                if lien is None:
+                    raise NotFound('Lien introuvable pour ce RDV.')
+                svc_liens.envoyer(lien)
+                return Response(svc_liens.reponse(lien))
+            r = svc_liens.creer_lien(rdv, d.get('nature') or None, d.get('montant'),
+                                     str(d.get('envoyer_email', '')).lower() in ('true', '1', 'on'))
+        except ErreurStripe as exc:
+            raise Conflit(exc.message)
+        return Response(r, status=201)
 
     @action(detail=True, methods=['get'], url_path='annulation-proposee')
     def annulation_proposee(self, request, pk=None):

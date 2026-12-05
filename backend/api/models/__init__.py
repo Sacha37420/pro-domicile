@@ -9,7 +9,8 @@ from .imports import CorrespondanceMemorisee, Import  # noqa: F401
 from .aide import ArticleAide, TypeConnecteur  # noqa: F401
 from .taches import TacheFond  # noqa: F401
 from .rdv import LigneRdv, RendezVous, ReouvertureRdv  # noqa: F401
-from .paiements import Affectation, Annulation, Facture, Paiement, PaiementImmuable, SequenceFacture  # noqa: F401
+from .paiements import (Affectation, Annulation, Facture, LienPaiement, Paiement, PaiementImmuable,  # noqa: F401
+                        SequenceFacture)
 from .connexions import ConflitAgenda, Connexion, ExecutionSynchro, RegleImport, TraceAgenda  # noqa: F401,E402
 from .bons import AttestationPlateforme, BonCadeau, EvenementWebhook, UtilisationBon  # noqa: F401,E402
 from .stock import Achat, Article, Fournisseur, LigneAchat, LigneRecette, MouvementStock  # noqa: F401,E402

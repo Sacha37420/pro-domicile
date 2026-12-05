@@ -118,7 +118,12 @@ export interface CandidatRapprochement {
 }
 export interface Rapprochement { count: number; paiements: Paiement[]; candidats: Record<string, CandidatRapprochement[]>; }
 export interface VerificationChaine { intacte: boolean; rupture_apres: number | null; paiement_en_cause?: number; }
-export interface ElementATraiter { type: string; gravite: 'urgent' | 'attention' | 'info'; texte: string; lien: string; aide?: string; }
+export interface ElementATraiter {
+  type: string; gravite: 'urgent' | 'attention' | 'info'; texte: string; lien: string; aide?: string;
+  action?: { type: 'renvoyer_lien_paiement'; rdv: number; email_client: boolean; lien_id: number | null; dernier_envoi: string | null };
+}
+export type NatureLien = 'arrhes' | 'acompte' | 'solde';
+export interface LienPaiement { id: number; url: string; nature: NatureLien; montant: Montant; envoye_le: string | null; cree_le: string; }
 export interface Annulation {
   id: number; rendez_vous: number; rdv_code: string; date: string; initiative: string; issue_avance: string;
   montant_concerne: Montant; motif: string; nouveau_rdv: number | null;

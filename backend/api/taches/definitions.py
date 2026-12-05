@@ -188,3 +188,24 @@ def ouvrir_periodes_tva(t):
     if echecs:
         raise ErreurLisible(f'{echecs} profil(s) sans période de TVA ouverte : ouvrez la page TVA pour la créer.')
     return {'periodes_creees': crees}
+
+
+@tache('avances_non_payees', every=86400)
+def avances_non_payees(t):
+    """Chaque jour : recense, pour chaque professionnel, les avances demandées et non payées à moins de
+    delai_relance_avance_heures du RDV. « À traiter » les montre à chaque lecture (avec le bouton de
+    renvoi du lien) ; la tâche en garde le compte dans son message."""
+    from ..models import ProfilPro
+    from ..services.liens_paiement import avances_a_relancer
+    total, echecs = 0, 0
+    for profil in ProfilPro.objects.all():
+        if not profil.module_actif('avances'):
+            continue
+        try:
+            total += len(avances_a_relancer(profil.owner_email, profil))
+        except Exception:  # noqa: BLE001 — un profil en erreur n'arrête pas les autres
+            echecs += 1
+    if echecs:
+        raise ErreurLisible(f'{echecs} professionnel(s) dont les avances n’ont pas pu être relues : réessayez plus tard.')
+    t.message = f'{total} avance(s) à relancer.'
+    t.save(update_fields=['message'])

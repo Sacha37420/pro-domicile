@@ -226,6 +226,15 @@ class RendezVousApiTests(ApiTestCase):
         self.assertEqual(rep.data['results'][0]['etat'], 'a_recevoir')
 
 
+    def test_post_lien_paiement(self):
+        from .test_liens_paiement import faux_stripe, rdv_a_payer, stripe_connecte
+        stripe_connecte()
+        r = rdv_a_payer()
+        with faux_stripe():
+            rep = self.verifier_route('POST', f'/api/rdv/{r.pk}/lien-paiement/', {'nature': 'arrhes', 'montant': '30.00'},
+                                      attendu=201)
+        self.assertEqual(set(rep.data) >= {'url', 'nature', 'montant'}, True)
+
 class AccueilApiTests(ApiTestCase):
     def test_aujourdhui(self):
         maintenant = timezone.localtime()

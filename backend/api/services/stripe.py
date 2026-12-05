@@ -19,7 +19,7 @@ import requests
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
-from ..models import Connexion, EvenementWebhook, Paiement, ProfilPro
+from ..models import Connexion, EvenementWebhook, LienPaiement, Paiement, ProfilPro
 from . import paiements as svc_paiements
 
 logger = logging.getLogger(__name__)
@@ -34,6 +34,8 @@ MSG = {
     'cle_absente': 'Renseignez la clé d’API Stripe (clé restreinte en lecture).',
     'cle_refusee': 'Stripe refuse la clé d’API : vérifiez-la (clé secrète ou restreinte, en lecture).',
     'indisponible': 'Stripe ne répond pas. Réessayez plus tard.',
+    'droits_insuffisants': ('La clé Stripe ne permet pas de créer de lien de paiement : ajoutez à votre clé restreinte '
+                            'l’écriture sur « Prices » et « Payment Links » (Réglages › Connexions).'),
 }
 
 
@@ -84,6 +86,26 @@ def appel(cle: str, chemin: str, params=None) -> dict:
         raise ErreurStripe('cle_refusee')
     if resp.status_code != 200:
         logger.warning('Stripe : réponse HTTP %s.', resp.status_code)
+        raise ErreurStripe('indisponible')
+    return resp.json()
+
+
+def ecrire(cle: str, chemin: str, donnees: dict, idempotence: str) -> dict:
+    """POST vers l'API Stripe (création de prix et de lien de paiement). Message fixe en cas d'échec :
+    jamais l'URL ni le corps de la réponse."""
+    if not cle:
+        raise ErreurStripe('cle_absente')
+    try:
+        resp = requests.post(f'{API}{chemin}', data=donnees, timeout=_TIMEOUT,
+                             headers={'Authorization': f'Bearer {cle}', 'Idempotency-Key': idempotence})
+    except requests.RequestException:
+        raise ErreurStripe('indisponible') from None
+    if resp.status_code == 401:
+        raise ErreurStripe('cle_refusee')
+    if resp.status_code == 403:
+        raise ErreurStripe('droits_insuffisants')
+    if resp.status_code != 200:
+        logger.warning('Stripe : réponse HTTP %s à une écriture.', resp.status_code)
         raise ErreurStripe('indisponible')
     return resp.json()
 
@@ -169,6 +191,12 @@ def ecrire_paiement(connexion: Connexion, charge: dict | None, session: dict | N
     facturation = charge.get('billing_details') or {}
     produits = [((li.get('price') or {}).get('product')) for li in ((session or {}).get('line_items') or {}).get('data', [])]
     declaree = nature_declaree(connexion, (session or {}).get('payment_link'), *produits)
+    # Lien créé depuis un RDV (lot 14) : le RDV et la nature viennent du lien enregistré.
+    lien = LienPaiement.objects.filter(owner_email=owner, identifiant_stripe=(session or {}).get('payment_link') or '-',
+                                       ).first()
+    if lien is not None:
+        metadata.setdefault('rendez_vous_id', str(lien.rendez_vous_id))
+        metadata.setdefault('nature', lien.nature)
     if metadata.get('nature') in dict(Paiement.NATURES):
         nature = metadata['nature']
     elif declaree == 'bon_cadeau':

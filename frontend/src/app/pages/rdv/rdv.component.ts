@@ -1,3 +1,4 @@
+import { LienPaiementComponent } from './lien-paiement.component';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { LowerCasePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -28,7 +29,7 @@ const ACTIONS: Action[] = [
 @Component({
   selector: 'app-rdv',
   standalone: true,
-  imports: [FormsModule, RouterLink, LowerCasePipe, EurosPipe, DateHeurePipe],
+  imports: [FormsModule, RouterLink, LowerCasePipe, EurosPipe, DateHeurePipe, LienPaiementComponent],
   templateUrl: './rdv.component.html',
   styleUrl: './rdv.component.scss',
 })

@@ -208,3 +208,22 @@ class SequenceFacture(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=['owner_email', 'annee'], name='sequence_facture_unique')]
+
+
+class LienPaiement(Possede):
+    """Lien de paiement Stripe créé depuis un RDV (usage unique). Garde l'identifiant Stripe du lien :
+    le paiement reçu par ce lien est affecté au RDV en lien direct, même sans métadonnées."""
+
+    NATURES = [('arrhes', 'Arrhes'), ('acompte', 'Acompte'), ('solde', 'Solde')]
+
+    rendez_vous = models.ForeignKey('RendezVous', on_delete=models.CASCADE, related_name='liens_paiement')
+    nature = models.CharField(max_length=8, choices=NATURES)
+    montant = positif()
+    identifiant_stripe = models.CharField(max_length=255)
+    url = models.URLField(max_length=500)
+    cree_le = models.DateTimeField()
+    envoye_le = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['-cree_le']
+        constraints = [models.UniqueConstraint(fields=['owner_email', 'identifiant_stripe'], name='lien_paiement_unique')]
