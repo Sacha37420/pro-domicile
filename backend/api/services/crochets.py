@@ -36,3 +36,11 @@ EVENEMENTS_AGENDA: list = []
 # ── Stock (lot 9) ──
 # fn(prestation, minutes) -> Decimal | None : coût du temps d'une prestation (le lot charges s'y inscrit).
 COUT_TEMPS: list = []
+
+# ── Déplacements (lot 10) ──
+# fn(trajet) -> Decimal : coût de risque attendu d'un trajet (le lot risques s'y inscrit).
+COUT_RISQUE: list = []
+# fn(trajet) -> bool : trajet du lendemain d'une soirée (le lot risques s'y inscrit).
+LENDEMAIN_DE_SOIREE: list = []
+# fn(profil, avant: dict) : après l'enregistrement du profil (géocodage de l'adresse de départ…).
+PROFIL_ENREGISTRE: list = []

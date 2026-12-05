@@ -9,58 +9,8 @@ from api.models import (AdresseClient, ArticleAide, CanalVente, CategoriePrestat
                         TypeConnecteur, VariantePrestation)
 
 from . import fabrique as f
-from .mixins import ProAccesMixin
+from .mixins import ProAccesMixin, ReferentielAccesMixin
 from .outils import AUTRE, COMPTABLE, PRO, ApiTestCase, resultats
-
-
-class ReferentielAccesMixin:
-    """Liste commune : lecture par tout membre, écriture par le groupe admins seulement."""
-
-    url = ''
-    donnees_creation: dict = {}
-    donnees_modif: dict = {}
-
-    def objet(self):
-        raise NotImplementedError
-
-    def lien(self, obj):
-        return f'{self.url}{obj.pk}/'
-
-    def test_lecture_permise_a_tout_membre(self):
-        obj = self.objet()
-        for c in (self.pro(), self.autre(), self.admin(), self.comptable()):
-            self.assertEqual(c.get(self.url).status_code, 200)
-            self.assertEqual(c.get(self.lien(obj)).status_code, 200)
-
-    def test_hors_des_groupes_requis_ne_lit_pas(self):
-        obj = self.objet()
-        self.assertEqual(self.hors_groupe().get(self.url).status_code, 403)
-        self.assertEqual(self.hors_groupe().get(self.lien(obj)).status_code, 403)
-
-    def test_creation_permise_au_groupe_admins(self):
-        self.assertEqual(self.admin().post(self.url, self.donnees_creation(), format='json').status_code, 201)
-
-    def test_hors_du_groupe_admins_ne_cree_pas(self):
-        r = self.pro().post(self.url, self.donnees_creation(), format='json')
-        self.assertEqual(r.status_code, 403)
-        self.assertIn('administrateurs', str(r.data['detail']))
-
-    def test_modification_permise_au_groupe_admins(self):
-        obj = self.objet()
-        self.assertEqual(self.admin().patch(self.lien(obj), self.donnees_modif, format='json').status_code, 200)
-
-    def test_hors_du_groupe_admins_ne_modifie_pas(self):
-        obj = self.objet()
-        self.assertEqual(self.pro().patch(self.lien(obj), self.donnees_modif, format='json').status_code, 403)
-
-    def test_suppression_permise_au_groupe_admins(self):
-        obj = self.objet()
-        self.assertEqual(self.admin().delete(self.lien(obj)).status_code, 204)
-
-    def test_hors_du_groupe_admins_ne_supprime_pas(self):
-        obj = self.objet()
-        self.assertEqual(self.pro().delete(self.lien(obj)).status_code, 403)
-        self.assertEqual(self.comptable().delete(self.lien(obj)).status_code, 403)
 
 
 class MetierAccessTests(ReferentielAccesMixin, ApiTestCase):
@@ -412,5 +362,4 @@ class HistoriquePrixAccessTests(ApiTestCase):
 
 
 # Les classes « Mixin » ne sont pas des tests : seules les classes concrètes ci-dessus le sont.
-del ReferentielAccesMixin
 _ = (AdresseClient, CanalVente, CategoriePrestation, Client, VariantePrestation)

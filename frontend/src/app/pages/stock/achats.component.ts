@@ -6,7 +6,7 @@ import { messageErreur } from '../../core/erreurs';
 import { Achat, Fournisseur, StatutAchat } from '../../core/modeles';
 import { StockService } from '../../core/stock.service';
 import { DateCourtePipe, EurosPipe } from '../../shared/format';
-import { STYLES_STOCK } from './stock.styles';
+import { STYLES_PAGES } from '../../shared/styles-pages';
 
 /** Achats (factures fournisseurs) et fournisseurs. Un achat validé crée les entrées de stock. */
 @Component({
@@ -78,7 +78,7 @@ import { STYLES_STOCK } from './stock.styles';
     }
   </section>
 </div>`,
-  styles: [STYLES_STOCK],
+  styles: [STYLES_PAGES],
 })
 export class AchatsComponent implements OnInit {
   private api = inject(StockService);

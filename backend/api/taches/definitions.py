@@ -110,3 +110,64 @@ def bons_cadeaux_echeances(t):
     « À traiter » (calculé à la lecture)."""
     from ..services.bons import echeances
     echeances()
+
+
+@tache('calculer_trajets', one_per='RendezVous')
+def calculer_trajets(t):
+    """Après création, déplacement ou annulation d'un RDV (ou recalcul demandé) : recalcule la tournée
+    du ou des jours concernés — km et durée par l'itinéraire IGN, coût certain, coût de risque.
+    Ne touche pas aux trajets des RDV clôturés."""
+    from datetime import date
+    from ..models import RendezVous
+    from ..services import deplacements as svc
+    from django.utils import timezone
+    jours = {date.fromisoformat(d) for d in (t.parametres or {}).get('dates', [])}
+    owner = t.owner_email
+    if t.objet_id is not None:
+        rdv = RendezVous.objects.filter(pk=t.objet_id).first()
+        if rdv is not None:
+            owner = rdv.owner_email
+            if not jours:
+                jours = {timezone.localdate(rdv.debut)}
+    try:
+        for jour in sorted(jours):
+            svc.calculer_journee(owner, jour)
+    except svc.ErreurGeo as exc:
+        raise ErreurLisible(str(exc))
+
+
+@tache('calculer_trajets_du_jour', every=86400)
+def calculer_trajets_du_jour(t):
+    """Chaque matin : recalcule la tournée du jour de chaque professionnel ayant le module déplacements."""
+    from django.utils import timezone
+    from ..models import ProfilPro
+    from ..services import deplacements as svc
+    jour, echecs = timezone.localdate(), 0
+    for profil in ProfilPro.objects.exclude(latitude_depart__isnull=True):
+        if not profil.module_actif('deplacements') or not svc.rdvs_de_la_tournee(profil.owner_email, jour):
+            continue
+        try:
+            svc.calculer_journee(profil.owner_email, jour)
+        except svc.ErreurGeo:
+            echecs += 1
+    if echecs:
+        raise ErreurLisible(f'{echecs} tournée(s) non calculée(s) : le service d’itinéraire de l’IGN n’a pas répondu.')
+
+
+@tache('geocoder_adresse', one_per='AdresseClient')
+def geocoder_adresse(t):
+    """Géocode une adresse client (ou, avec `profil`, l'adresse de départ du profil) par la BAN ;
+    en cas d'échec, message lisible et saisie manuelle possible."""
+    from ..models import AdresseClient, ProfilPro
+    from ..services import deplacements as svc
+    try:
+        if (t.parametres or {}).get('profil'):
+            profil = ProfilPro.objects.filter(owner_email=t.owner_email).first()
+            if profil is not None and profil.adresse_depart:
+                svc.geocoder_depart(profil)
+            return
+        adresse = AdresseClient.objects.filter(pk=t.objet_id).first()
+        if adresse is not None:
+            svc.geocoder_adresse(adresse)
+    except svc.ErreurGeo as exc:
+        raise ErreurLisible(str(exc))

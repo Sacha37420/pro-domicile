@@ -6,7 +6,7 @@ import { messageErreur } from '../../core/erreurs';
 import { Article, LIBELLES_TYPE_MOUVEMENT, MouvementStock, TypeMouvement } from '../../core/modeles';
 import { StockService } from '../../core/stock.service';
 import { DateHeurePipe } from '../../shared/format';
-import { STYLES_STOCK } from './stock.styles';
+import { STYLES_PAGES } from '../../shared/styles-pages';
 
 /** Journal des mouvements de stock (jamais modifié) ; perte ou retour saisis à la main. */
 @Component({
@@ -71,7 +71,7 @@ import { STYLES_STOCK } from './stock.styles';
     }
   </section>
 </div>`,
-  styles: [STYLES_STOCK],
+  styles: [STYLES_PAGES],
 })
 export class MouvementsComponent implements OnInit {
   private api = inject(StockService);

@@ -1,3 +1,4 @@
+import { BaremeKmComponent } from '../deplacements/bareme.component';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ReferentielsService } from '../../core/referentiels.service';
@@ -9,7 +10,7 @@ import { Metier, ModelePrestation, TAUX_TVA } from '../../core/modeles';
 @Component({
   selector: 'app-admin-listes',
   standalone: true,
-  imports: [FormsModule],
+  imports: [BaremeKmComponent, FormsModule],
   templateUrl: './admin-listes.component.html',
   styleUrl: './admin-listes.component.scss',
 })

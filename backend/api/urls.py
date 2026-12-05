@@ -2,7 +2,7 @@ from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
 from .views import MeView
-from .views import agenda, bons, imports, paiements, rdv, socle, stock
+from .views import agenda, bons, deplacements, imports, paiements, rdv, socle, stock
 
 router = DefaultRouter(trailing_slash=True)
 router.include_root_view = False
@@ -41,6 +41,9 @@ router.register('achats', stock.AchatViewSet)
 router.register('lignes-achat', stock.LigneAchatViewSet)
 router.register('mouvements-stock', stock.MouvementStockViewSet)
 router.register('recettes', stock.LigneRecetteViewSet)
+router.register('vehicules', deplacements.VehiculeViewSet)
+router.register('bareme-km', deplacements.BaremeKmViewSet)
+router.register('trajets', deplacements.TrajetViewSet)
 
 urlpatterns = [
     path('me/', MeView.as_view()),
@@ -52,6 +55,7 @@ urlpatterns = [
     path('reservations-payees/', paiements.ReservationsPayeesView.as_view()),
     path('exports/<str:objet>/', imports.ExportView.as_view()),
     path('agenda/synchroniser/', agenda.AgendaSynchroniserView.as_view()),
+    path('trajets/recalculer/', deplacements.RecalculerTrajetsView.as_view()),
     path('inventaires/', stock.InventaireView.as_view()),
     path('rdv/<int:pk>/sorties-stock-proposees/', stock.SortiesProposeesView.as_view()),
     path('prestations/<int:pk>/cout-de-revient/', stock.CoutDeRevientView.as_view()),

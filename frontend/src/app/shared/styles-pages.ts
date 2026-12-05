@@ -1,5 +1,5 @@
-/** Styles communs des pages du stock (identité Foyer : tokens seulement, rupture à 900 px, cibles de 44 px). */
-export const STYLES_STOCK = `
+/** Styles communs des pages de liste (stock, déplacements…) (identité Foyer : tokens seulement, rupture à 900 px, cibles de 44 px). */
+export const STYLES_PAGES = `
 .page { max-width: 1100px; }
 .bloc { margin-bottom: var(--space-4); overflow-x: auto; }
 .entete { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: var(--space-2); }

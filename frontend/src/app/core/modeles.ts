@@ -299,3 +299,34 @@ export interface CoutDeRevient {
     temps: { minutes: number; cout: Montant | null };
   };
 }
+
+// ── Lot 10 : déplacements ──
+export type Energie = 'essence' | 'gazole' | 'electrique' | 'hybride' | 'gpl';
+export type GenreVehicule = 'voiture_particuliere' | 'utilitaire' | 'deux_roues';
+export type MethodeCout = 'bareme_fiscal' | 'cout_reel';
+export const LIBELLES_ENERGIE: Record<Energie, string> = {
+  essence: 'Essence', gazole: 'Gazole', electrique: 'Électrique', hybride: 'Hybride', gpl: 'GPL',
+};
+export const LIBELLES_GENRE_VEHICULE: Record<GenreVehicule, string> = {
+  voiture_particuliere: 'Voiture particulière', utilitaire: 'Utilitaire', deux_roues: 'Deux-roues',
+};
+export interface Vehicule {
+  id: number; nom: string; energie: Energie; genre: GenreVehicule; puissance_fiscale: number; methode_cout: MethodeCout;
+  consommation_100km: string | null; prix_energie: string | null; entretien_par_km: string | null; pneus_par_km: string | null;
+  assurance_annuelle: string | null; amortissement_annuel: string | null; km_annuels_estimes: number;
+  part_usage_pro_pct: string; tva_recuperable_energie_pct: string; par_defaut: boolean;
+}
+export type GenreBareme = 'voiture' | 'deux_roues_moto' | 'cyclomoteur';
+export const LIBELLES_GENRE_BAREME: Record<GenreBareme, string> = {
+  voiture: 'Voiture', deux_roues_moto: 'Motocyclette', cyclomoteur: 'Cyclomoteur',
+};
+export interface BaremeKm {
+  id: number; annee: number; genre: GenreBareme; puissance_min: number; puissance_max: number | null; km_min: number;
+  km_max: number | null; coefficient_a: string; constante_b: string; majoration_electrique_pct: string; source: string;
+  publie_le: string | null;
+}
+export interface Trajet {
+  id: number; date: string; depart_le: string; km: string; duree_minutes: number; methode: 'itineraire_api' | 'saisie';
+  de_nuit: boolean; lendemain_de_soiree: boolean; cout_certain: Montant; cout_risque_attendu: Montant;
+  rdv_arrivee: number | null; client_nom: string | null; retour: boolean; vehicule: number | null; vehicule_nom: string | null;
+}

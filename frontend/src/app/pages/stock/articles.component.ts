@@ -5,7 +5,7 @@ import { ContexteService } from '../../core/contexte.service';
 import { messageErreur } from '../../core/erreurs';
 import { Article, TAUX_TVA, UNITES_USAGE, UniteUsage } from '../../core/modeles';
 import { StockService } from '../../core/stock.service';
-import { STYLES_STOCK } from './stock.styles';
+import { STYLES_PAGES } from '../../shared/styles-pages';
 
 /** Articles suivis en stock : quantité et CUMP calculés depuis les mouvements, seuil d'alerte. */
 @Component({
@@ -76,7 +76,7 @@ import { STYLES_STOCK } from './stock.styles';
     }
   </section>
 </div>`,
-  styles: [STYLES_STOCK],
+  styles: [STYLES_PAGES],
 })
 export class ArticlesComponent implements OnInit {
   private api = inject(StockService);

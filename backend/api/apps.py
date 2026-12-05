@@ -22,3 +22,4 @@ class ApiConfig(AppConfig):
         from .services import factures  # noqa: F401
         from .services import agenda  # noqa: F401
         from .services import stock  # noqa: F401
+        from .services import deplacements  # noqa: F401

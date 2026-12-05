@@ -7,7 +7,7 @@ import { telecharger } from '../../core/imports.service';
 import { Achat, Article, Fournisseur, LigneAchat, TAUX_TVA, TauxTva } from '../../core/modeles';
 import { StockService } from '../../core/stock.service';
 import { EurosPipe } from '../../shared/format';
-import { STYLES_STOCK } from './stock.styles';
+import { STYLES_PAGES } from '../../shared/styles-pages';
 
 /** Un achat : en-tête, pièce (storage), lignes, validation (entrées de stock, achat figé). */
 @Component({
@@ -92,7 +92,7 @@ import { STYLES_STOCK } from './stock.styles';
     </section>
   } @else if (erreur()) { <p class="error-msg" role="alert">{{ erreur() }}</p> }
 </div>`,
-  styles: [STYLES_STOCK + `.ajout { margin-top: var(--space-4); }`],
+  styles: [STYLES_PAGES + `.ajout { margin-top: var(--space-4); }`],
 })
 export class AchatComponent implements OnInit {
   private route = inject(ActivatedRoute);

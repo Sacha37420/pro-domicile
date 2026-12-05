@@ -4,7 +4,7 @@ import { ContexteService } from '../../core/contexte.service';
 import { messageErreur } from '../../core/erreurs';
 import { Article } from '../../core/modeles';
 import { StockService } from '../../core/stock.service';
-import { STYLES_STOCK } from './stock.styles';
+import { STYLES_PAGES } from '../../shared/styles-pages';
 
 /** Inventaire : la quantité comptée de chaque article ; l'écart devient un mouvement d'ajustement. */
 @Component({
@@ -40,7 +40,7 @@ import { STYLES_STOCK } from './stock.styles';
     }
   </section>
 </div>`,
-  styles: [STYLES_STOCK],
+  styles: [STYLES_PAGES],
 })
 export class InventaireComponent implements OnInit {
   private api = inject(StockService);

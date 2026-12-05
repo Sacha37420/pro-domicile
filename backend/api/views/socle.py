@@ -73,6 +73,7 @@ class ProfilView(AccesMixin, APIView):
         ser = ProfilProSerializer(profil, data=request.data, partial=profil is not None,
                                   context=self.get_serializer_context())
         ser.is_valid(raise_exception=True)
+        avant = {'adresse_depart': profil.adresse_depart if profil else ''}
         if profil is None:
             profil = ser.save(owner_email=acces.owner_email)
             apres_creation_profil(profil)
@@ -80,6 +81,9 @@ class ProfilView(AccesMixin, APIView):
         else:
             profil = ser.save()
             code = status.HTTP_200_OK
+        avant['latitude_saisie'] = 'latitude_depart' in ser.validated_data
+        for fn in crochets.PROFIL_ENREGISTRE:
+            fn(profil, avant)
         return Response(ProfilProSerializer(profil, context=self.get_serializer_context()).data, status=code)
 
 

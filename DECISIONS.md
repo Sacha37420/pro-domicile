@@ -496,3 +496,70 @@ revoir**. Ce fichier ne remplace pas `FEUILLE_DE_ROUTE.md` : il en explique les 
   - Export : prix = CUMP × facteur × (1 + TVA).
 - **Autoliquidation.** Le pays du fournisseur est saisi et montré. Son effet sur le bilan de TVA
   arrive au lot TVA.
+
+## D16 — Déplacements : barème officiel, tournée, coût certain (lot 10)
+
+- **Barème officiel chargé** (migration 0015, recopiée le 2026-12-05).
+  - Source : BOFiP BOI-BAREME-000001-20230720, la version en vigueur, qui porte les barèmes
+    « revenus 2022 » (URL dans chaque ligne).
+  - service-public.gouv.fr (fiche F1989, vérifiée le 15 avril 2026) ne cite que l'arrêté du
+    27 mars 2023. Aucun barème plus récent n'a été trouvé sur les pages officielles lues : ces
+    lignes sont donc chargées avec l'année 2022.
+  - Les lignes couvrent :
+    - voitures : 3 CV et moins, 4, 5, 6, 7 CV et plus ; tranches jusqu'à 5 000, 5 001 à 20 000,
+      plus de 20 000 km ;
+    - motocyclettes : 1 ou 2 CV, 3 à 5 CV, plus de 5 CV ; tranches jusqu'à 3 000, 3 001 à 6 000,
+      plus de 6 000 km ;
+    - cyclomoteurs : mêmes tranches qu'une moto.
+  - Majoration de 20 % pour un véhicule électrique.
+  - La migration est idempotente : une ligne déjà présente n'est jamais remplacée.
+- **Barème en vigueur (écart à la lettre de la spécification).**
+  - La spécification dit « la ligne de l'année ». Or le barème officiel reste applicable tant
+    qu'aucun texte plus récent ne le remplace.
+  - Le barème d'une année est donc le plus récent dont l'année est ≤ celle du trajet. Une ligne
+    saisie par un administrateur pour une année plus récente l'emporte aussitôt.
+  - « À traiter » signale seulement l'absence de toute ligne applicable : coût au barème non
+    calculé.
+  - **À confirmer par le développeur** : s'il veut l'alerte dès qu'il manque la ligne de l'année
+    en cours, il suffit de restreindre `ligne_bareme` à `annee=annee`.
+- **Genre.**
+  - Voiture particulière et utilitaire → barème « voiture ». Deux-roues → barème
+    « motocyclette » (le cyclomoteur reste saisissable dans le barème).
+- **Coût certain.**
+  - Barème : km × (a × D + b) ÷ D × (1 + majoration si électrique), D = km annuels estimés.
+  - Coût réel : km × (conso × prix ÷ 100 + entretien + pneus) + (assurance + amortissement) × km ÷ D,
+    selon la formule de la spécification. La part d'usage pro et la TVA récupérable sur l'énergie
+    sont gardées pour le lot TVA.
+  - Le temps de trajet × le coût horaire du profil est ajouté au coût certain (règle de la
+    spécification ; 0 si le coût horaire n'est pas renseigné).
+  - Sans véhicule : seul le temps est compté.
+  - Le coût réel exige consommation et prix de l'énergie (400 sinon).
+- **Véhicule par défaut.** Le premier véhicule créé l'est d'office. À défaut de marqueur, la
+  tournée prend le plus ancien.
+- **Tournée.**
+  - Elle prend les RDV non annulés, non ignorés et qualifiés, par heure de début.
+  - Un RDV sans adresse localisée est sauté, et signalé dans « À traiter » pour les 7 jours à
+    venir.
+  - Départ d'un segment = début du RDV − durée du trajet. Départ du retour = fin du dernier RDV.
+  - Les trajets d'un RDV clôturé (et le retour quand le dernier RDV est clôturé) restent figés.
+    Un trajet figé ne se corrige pas à la main (409).
+  - Des km saisis à la main sont gardés tant que le segment (origine, destination) ne change pas.
+  - Un marqueur `retour` est ajouté à `Trajet` : sinon, un trajet dont le RDV a été supprimé
+    (SET_NULL) se confondrait avec le retour.
+- **Déclenchement.**
+  - Un signal sur RendezVous lance `calculer_trajets` (après la validation de la transaction)
+    quand le début, la fin, l'adresse ou le statut changent. Pour un déplacement, l'ancien et le
+    nouveau jour sont recalculés ; la clôture n'en lance pas.
+  - Le géocodage d'une adresse relance les tournées de ses RDV à venir.
+  - `geocoder_adresse` avec `profil` géocode l'adresse de départ, enregistrée dans Réglages.
+- **IGN.**
+  - Géocodage : `data.geopf.fr/geocodage/search`, score ≥ 0,5, sinon « adresse introuvable ».
+  - Itinéraire : `data.geopf.fr/navigation/itineraire`, ressource bdtopo-osrm, voiture, le plus
+    rapide.
+  - Sans clé. Débit limité à environ 8 appels par seconde et par processus.
+  - Échec : message fixe, sans l'URL (qui porte l'adresse). La tâche échoue de façon visible et
+    les anciens trajets restent.
+- **Préparé pour le lot risques.** Points d'extension `COUT_RISQUE` et `LENDEMAIN_DE_SOIREE`.
+  D'ici là, le coût de risque vaut 0 et « lendemain de soirée » vaut faux.
+- **Service Angular `deplacements`.** Il porte les routes de ce lot. Celles des risques (risques,
+  incidents, soirées, simulation, mensuel) s'y ajoutent au lot risques.
