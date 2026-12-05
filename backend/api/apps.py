@@ -26,3 +26,4 @@ class ApiConfig(AppConfig):
         from .services import risques  # noqa: F401
         from .services import tva  # noqa: F401
         from .services import rentabilite  # noqa: F401
+        from .services import ecriture_agenda  # noqa: F401 — tâche ecrire_agenda (lot 16)

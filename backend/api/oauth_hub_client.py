@@ -14,7 +14,7 @@ _TIMEOUT = 15
 MSG_INDISPONIBLE = 'Le service de connexion aux agendas (oauth-hub) ne répond pas. Réessayez plus tard.'
 MSG_NON_AUTORISEE = ('L’app n’est pas encore autorisée auprès du service de connexion aux agendas : '
                      'un administrateur du lab doit l’ajouter aux « Apps autorisées » d’oauth-hub.')
-MSG_SITE_INACTIF = 'La connexion Google est désactivée côté lab pour le moment.'
+MSG_SITE_INACTIF = 'La connexion à ce compte (Google ou Microsoft) est désactivée côté lab pour le moment.'
 MSG_SANS_JETON = 'Synchronisation Google impossible sans votre session : relancez-la depuis l’app.'
 
 

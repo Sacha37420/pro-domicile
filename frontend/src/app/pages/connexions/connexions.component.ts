@@ -13,7 +13,9 @@ import { PrestationsService } from '../../core/prestations.service';
 import { ProfilService } from '../../core/profil.service';
 import { DateHeurePipe } from '../../shared/format';
 
-const CONNECTEURS_GOOGLE = ['google_agenda', 'zen_agenda'];
+const CONNECTEURS_OAUTH = ['google_agenda', 'zen_agenda', 'outlook'];
+/** Connecteurs où l'app peut écrire les RDV quand elle fait foi (iCal : lecture seule). */
+const CONNECTEURS_ECRITURE = ['google_agenda', 'outlook'];
 
 /** Réglages › Connexions : sources reliées (agenda d'abord), test, synchronisation, règles d'import.
  *  Une clé saisie n'est jamais réaffichée : seul « renseignée » l'est. */
@@ -63,7 +65,7 @@ export class ConnexionsComponent implements OnInit {
   protected agendasSources = computed(() => {
     const s = new Set<string>(['*']);
     this.connexions().filter(c => c.categorie === 'agenda').forEach(c => {
-      if (CONNECTEURS_GOOGLE.includes(c.type_slug)) c.agendas_selectionnes.forEach(a => s.add(a)); else s.add(c.type_slug);
+      if (CONNECTEURS_OAUTH.includes(c.type_slug)) c.agendas_selectionnes.forEach(a => s.add(a)); else s.add(c.type_slug);
     });
     return [...s];
   });
@@ -139,7 +141,9 @@ export class ConnexionsComponent implements OnInit {
     return ((t?.['champs_configuration'] as ChampConfiguration[] | undefined) ?? []).filter(c => c.type === 'secret');
   }
   typeDe(c: Connexion): TypeConnecteur | undefined { return this.connecteurs().find(t => t.id === c.type); }
-  estGoogle(c: Connexion): boolean { return CONNECTEURS_GOOGLE.includes(c.type_slug); }
+  estGoogle(c: Connexion): boolean { return CONNECTEURS_OAUTH.includes(c.type_slug); }
+  ecrit(c: Connexion): boolean { return CONNECTEURS_ECRITURE.includes(c.type_slug); }
+  compte(c: Connexion): string { return c.type_slug === 'outlook' ? 'Microsoft' : 'Google'; }
   nomConnexion(id: number): string { return this.connexions().find(c => c.id === id)?.type_nom ?? `n° ${id}`; }
   renseigne(c: Connexion, cle: string): boolean { return !!(c.secrets_renseignes as Record<string, boolean>)[cle]; }
 
@@ -154,7 +158,7 @@ export class ConnexionsComponent implements OnInit {
     this.api.creer({ type: this.ajout.type, ...this.secretsSaisis(this.ajout.valeurs) }).subscribe({
       next: c => {
         this.choisirType(null);
-        this.ok(this.estGoogle(c) ? 'Connexion ajoutée : cliquez « Tester » pour relier Google et choisir vos agendas.'
+        this.ok(this.estGoogle(c) ? `Connexion ajoutée : cliquez « Tester » pour relier ${this.compte(c)} et choisir vos agendas.`
           : 'Connexion ajoutée : la reprise des 12 derniers mois est lancée en tâche de fond.');
         this.charger();
       },
@@ -198,6 +202,13 @@ export class ConnexionsComponent implements OnInit {
     if (coche) s.add(id); else s.delete(id);
     this.api.modifier(c.id, { agendas_selectionnes: [...s] }).subscribe({
       next: () => { this.ok('Agendas à lire enregistrés.'); this.charger(); },
+      error: e => this.ko(e),
+    });
+  }
+
+  choisirEcriture(c: Connexion, id: string): void {
+    this.api.modifier(c.id, { agenda_ecriture: id }).subscribe({
+      next: () => { this.ok(id ? 'Agenda d’écriture enregistré : vos RDV y seront écrits quand l’app fait foi.' : 'L’app n’écrit plus dans cet agenda.'); this.charger(); },
       error: e => this.ko(e),
     });
   }

@@ -21,6 +21,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import requests
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from .. import oauth_hub_client
@@ -34,6 +35,7 @@ logger = logging.getLogger(__name__)
 _TIMEOUT = 20
 TAILLE_MAX_ICAL = 5 * 1024 * 1024
 GOOGLE = 'https://www.googleapis.com/calendar/v3'
+GRAPH = 'https://graph.microsoft.com/v1.0'
 
 # Messages fixes et lisibles (jamais une exception brute) — règle « Secrets de connexion jamais rendus ».
 MSG = {
@@ -46,13 +48,21 @@ MSG = {
     'google_non_relie': 'Reliez votre compte Google (bouton « Relier Google ») puis réessayez.',
     'google_refuse': 'Google a refusé l’accès à l’agenda : reliez à nouveau votre compte Google.',
     'google_indisponible': 'Google Agenda ne répond pas. Réessayez plus tard.',
+    'microsoft_non_relie': 'Reliez votre compte Microsoft (bouton « Relier Microsoft ») puis réessayez.',
+    'microsoft_refuse': 'Microsoft a refusé l’accès à l’agenda Outlook : reliez à nouveau votre compte Microsoft.',
+    'microsoft_indisponible': 'Outlook ne répond pas. Réessayez plus tard.',
     'agendas_vides': 'Choisissez au moins un agenda à lire.',
+    'ecriture_sans_agenda': 'Choisissez l’agenda où l’app écrit vos rendez-vous (réglage « Agenda d’écriture »).',
+    'ecriture_refusee': 'L’agenda a refusé l’écriture du rendez-vous : vérifiez que le compte relié peut modifier '
+                        'l’agenda d’écriture, puis réessayez.',
     'sans_lecture': 'Ce connecteur ne lit pas d’agenda.',
     'interne': 'La synchronisation a échoué (erreur interne). Elle sera relancée au prochain passage.',
 }
 SOURCE_RDV = {'google_agenda': 'google', 'zen_agenda': 'google', 'outlook': 'outlook', 'ical': 'ical',
               'planity': 'ical', 'treatwell': 'ical'}
-CONNECTEURS_OAUTH = ('google_agenda', 'zen_agenda')
+CONNECTEURS_OAUTH = ('google_agenda', 'zen_agenda', 'outlook')
+FOURNISSEUR = {'google_agenda': 'google', 'zen_agenda': 'google', 'outlook': 'microsoft'}
+A_RECONNECTER = ('google_non_relie', 'google_refuse', 'microsoft_non_relie', 'microsoft_refuse')
 
 
 class ErreurAgenda(Exception):
@@ -202,15 +212,25 @@ def _google(jeton_amont: str, chemin: str, params: dict | None = None) -> dict:
     return resp.json()
 
 
-def jeton_google(jeton_keycloak: str) -> str:
+def jeton_google(jeton_keycloak: str, fournisseur: str = 'google') -> str:
+    """Jeton amont (Google ou Microsoft) demandé à oauth-hub au nom de l'utilisateur ; jamais gardé."""
+    from django.conf import settings
+    slug = settings.OAUTH_HUB_SLUG_MICROSOFT if fournisseur == 'microsoft' else None
     try:
-        return oauth_hub_client.jeton_amont(jeton_keycloak)
+        return oauth_hub_client.jeton_amont(jeton_keycloak, slug) if slug else oauth_hub_client.jeton_amont(jeton_keycloak)
     except oauth_hub_client.PasRelie as exc:
-        raise ErreurAgenda('google_non_relie', connect_url=exc.connect_url) from None
+        raise ErreurAgenda(f'{fournisseur}_non_relie', connect_url=exc.connect_url) from None
     except oauth_hub_client.OauthHubErreur as exc:
-        err = ErreurAgenda('google_indisponible')
+        err = ErreurAgenda(f'{fournisseur}_indisponible')
         err.message = str(exc)
         raise err from None
+
+
+def agendas(connexion: Connexion, jeton_keycloak: str) -> list[dict]:
+    """Agendas visibles par le compte relié (Google ou Outlook)."""
+    if FOURNISSEUR.get(connexion.type.slug) == 'microsoft':
+        return agendas_outlook(jeton_keycloak)
+    return agendas_google(jeton_keycloak)
 
 
 def agendas_google(jeton_keycloak: str) -> list[dict]:
@@ -264,6 +284,97 @@ def lire_google(connexion: Connexion, jeton_keycloak: str, depuis: datetime | No
                     jetons[agenda] = data['nextSyncToken']
                 break
     connexion.jeton_synchro = json.dumps(jetons)
+    connexion.save(update_fields=['jeton_synchro'])
+    return evts
+
+
+# ── Outlook (Microsoft Graph) ────────────────────────────────────────────────
+def _graph(jeton_amont: str, url: str, params: dict | None = None) -> dict:
+    """GET Graph ; `url` est un chemin (/me/…) ou un lien de page rendu par Graph lui-même."""
+    if url.startswith('/'):
+        url = f'{GRAPH}{url}'
+    if not url.startswith(GRAPH + '/'):  # le jeton ne part jamais ailleurs que chez Graph
+        raise ErreurAgenda('microsoft_indisponible')
+    try:
+        resp = requests.get(url, params=params or None, timeout=_TIMEOUT,
+                            headers={'Authorization': f'Bearer {jeton_amont}', 'Prefer': 'outlook.timezone="UTC"'})
+    except requests.RequestException:
+        raise ErreurAgenda('microsoft_indisponible') from None
+    if resp.status_code == 410:
+        raise ErreurAgenda('microsoft_indisponible', connect_url='__resync__')
+    if resp.status_code in (401, 403):
+        raise ErreurAgenda('microsoft_refuse')
+    if resp.status_code != 200:
+        logger.warning('Outlook : réponse HTTP %s.', resp.status_code)
+        raise ErreurAgenda('microsoft_indisponible')
+    return resp.json()
+
+
+def agendas_outlook(jeton_keycloak: str) -> list[dict]:
+    data = _graph(jeton_google(jeton_keycloak, 'microsoft'), '/me/calendars')
+    return [{'id': c['id'], 'nom': c.get('name') or c['id'], 'principal': bool(c.get('isDefaultCalendar'))}
+            for c in data.get('value', [])]
+
+
+def _date_graph(d: dict | None) -> datetime | None:
+    """Graph rend `2026-12-05T09:00:00.0000000` en UTC (en-tête Prefer) : 7 décimales ramenées à 6."""
+    if not d or not d.get('dateTime'):
+        return None
+    texte = d['dateTime']
+    if '.' in texte:
+        base, frac = texte.split('.', 1)
+        texte = f'{base}.{frac[:6]}'
+    valeur = datetime.fromisoformat(texte)
+    if valeur.tzinfo is None:
+        try:
+            zone = ZoneInfo('UTC' if d.get('timeZone', 'UTC') in ('UTC', 'tzone://Microsoft/Utc') else d['timeZone'])
+        except (ZoneInfoNotFoundError, ValueError):
+            zone = ZoneInfo('UTC')
+        valeur = valeur.replace(tzinfo=zone)
+    return valeur
+
+
+def lire_outlook(connexion: Connexion, jeton_keycloak: str, depuis: datetime | None) -> list[Evenement]:
+    """Synchro incrémentale par `calendarView/delta` (deltaLink gardé par agenda) ; suppressions reprises."""
+    amont = jeton_google(jeton_keycloak, 'microsoft')
+    liens = json.loads(connexion.jeton_synchro or '{}')
+    evts = []
+    for agenda in connexion.agendas_selectionnes:
+        def complet():
+            debut = depuis or timezone.now() - timedelta(days=30)
+            return (f'/me/calendars/{quote(agenda, safe="")}/calendarView/delta',
+                    {'startDateTime': debut.isoformat(), 'endDateTime': (timezone.now() + timedelta(days=730)).isoformat()})
+        url, params = (liens[agenda], None) if liens.get(agenda) and depuis is None else complet()
+        while True:
+            try:
+                data = _graph(amont, url, params)
+            except ErreurAgenda as exc:
+                if exc.connect_url == '__resync__' and liens.get(agenda):  # deltaLink périmé : relecture complète
+                    liens.pop(agenda)
+                    url, params = complet()
+                    continue
+                raise
+            params = None
+            for e in data.get('value', []):
+                if '@removed' in e:
+                    evts.append(Evenement(id=e['id'][:255], agenda=agenda, annule=True))
+                    continue
+                if e.get('isAllDay'):
+                    continue
+                debut, fin = _date_graph(e.get('start')), _date_graph(e.get('end'))
+                if debut is None:
+                    continue
+                evts.append(Evenement(id=e['id'][:255], agenda=agenda, titre=(e.get('subject') or '')[:255],
+                                      debut=debut, fin=fin, lieu=((e.get('location') or {}).get('displayName') or '')[:255],
+                                      description=(e.get('bodyPreview') or '')[:2000], annule=bool(e.get('isCancelled')),
+                                      etag=(e.get('@odata.etag') or e.get('changeKey') or '')[:255]))
+            if data.get('@odata.nextLink'):
+                url = data['@odata.nextLink']
+                continue
+            if data.get('@odata.deltaLink'):
+                liens[agenda] = data['@odata.deltaLink']
+            break
+    connexion.jeton_synchro = json.dumps(liens)
     connexion.save(update_fields=['jeton_synchro'])
     return evts
 
@@ -356,7 +467,9 @@ def refleter(rdv: RendezVous, version: dict, acces=None) -> None:
 def importer_evenement(connexion: Connexion, e: Evenement) -> str:
     """Rend ce qui a été fait : cree, ignore, regle, deplace, supprime, conflit, inchange."""
     owner, source = connexion.owner_email, SOURCE_RDV.get(connexion.type.slug, 'autre')
-    rdv = RendezVous.objects.filter(owner_email=owner, source=source, identifiant_externe=e.id).first()
+    # Un événement écrit par l'app (lot 16) garde la source « app » : il est reconnu par son agenda.
+    rdv = (RendezVous.objects.filter(owner_email=owner, identifiant_externe=e.id)
+           .filter(Q(source=source) | Q(source='app', agenda_externe=e.agenda[:255])).first())
     if rdv is None:
         if e.annule or e.debut is None:
             return 'inchange'
@@ -419,7 +532,7 @@ def executer(connexion: Connexion, type_: str, lire) -> ExecutionSynchro:
     except ErreurAgenda as exc:
         ex.status, ex.message, ex.fin = 'echouee', exc.message[:255], timezone.now()
         ex.save(update_fields=['status', 'message', 'fin'])
-        connexion.etat = 'a_reconnecter' if exc.cle in ('google_non_relie', 'google_refuse') else 'erreur'
+        connexion.etat = 'a_reconnecter' if exc.cle in A_RECONNECTER else 'erreur'
         connexion.dernier_message_erreur = exc.message[:255]
         connexion.save(update_fields=['etat', 'dernier_message_erreur'])
         raise
@@ -453,9 +566,9 @@ def lecteur(connexion: Connexion, jeton_keycloak: str = '', reprise: bool = Fals
     if connexion.type.slug in CONNECTEURS_OAUTH:
         if not connexion.agendas_selectionnes:
             raise ErreurAgenda('agendas_vides')
+        if FOURNISSEUR[connexion.type.slug] == 'microsoft':
+            return lambda: lire_outlook(connexion, jeton_keycloak, depuis)
         return lambda: lire_google(connexion, jeton_keycloak, depuis)
-    if connexion.type.slug == 'outlook':
-        raise ErreurAgenda('sans_lecture')  # Outlook : lot dédié
 
     def lire():
         url = connexion.secret('url_ical')
@@ -500,10 +613,13 @@ def resoudre(conflit: ConflitAgenda, choix: str) -> ConflitAgenda:
             raise Conflit('Rendez-vous clôturé : il ne se modifie plus. Rouvrez-le d’abord, ou gardez la version de l’app.')
         refleter(rdv, conflit.version_agenda)
     else:
-        # Garder l'app : l'agenda n'est jamais réécrit ici ; on note la version de l'agenda comme vue.
+        # Garder l'app : on note la version de l'agenda comme vue ; si l'app fait foi et écrit dans cet
+        # agenda, la version de l'app y est réécrite (tâche ecrire_agenda, lot 16).
         rdv.etag_externe = conflit.version_agenda.get('etag', '') or rdv.etag_externe
         rdv.synchronise_le = timezone.now()
         rdv.save(update_fields=['etag_externe', 'synchronise_le'])
+        from .ecriture_agenda import signaler
+        signaler(rdv)
     conflit.choix, conflit.resolu_le = choix, timezone.now()
     conflit.save(update_fields=['choix', 'resolu_le'])
     TraceAgenda.objects.create(rendez_vous=rdv, type='conflit_resolu', avant=avant,

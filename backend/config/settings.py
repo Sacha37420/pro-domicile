@@ -237,3 +237,4 @@ def _oauth_hub_par_defaut() -> str:
 
 OAUTH_HUB_URL = config('OAUTH_HUB_URL', default='') or _oauth_hub_par_defaut()
 OAUTH_HUB_SLUG_GOOGLE = config('OAUTH_HUB_SLUG_GOOGLE', default='google')
+OAUTH_HUB_SLUG_MICROSOFT = config('OAUTH_HUB_SLUG_MICROSOFT', default='microsoft')

@@ -343,7 +343,11 @@ class ConnecteurDisponibleGuideCompletExigeRuleTests(ApiTestCase):
                                                     'statut': 'disponible', 'guide': g.pk}, format='json')
         self.assertEqual(r.status_code, 400)
         self.assertIn('verifier', str(r.data['statut']))
-        sumup = TypeConnecteur.objects.get(slug='outlook')  # guide encore vide
+        sumup = TypeConnecteur.objects.get(slug='outlook')
+        g = sumup.guide  # guide vidé pour l'essai (il est complet depuis le lot 16)
+        g.sections = [dict(x, contenu='') for x in g.sections]
+        g.save()
+        TypeConnecteur.objects.filter(pk=sumup.pk).update(statut='bientot')
         r = self.admin().patch(f'/api/connecteurs/{sumup.pk}/', {'statut': 'disponible'}, format='json')
         self.assertEqual(r.status_code, 400)
         self.assertIn('a_quoi_ca_sert', str(r.data['statut']))

@@ -823,3 +823,56 @@ revoir**. Ce fichier ne remplace pas `FEUILLE_DE_ROUTE.md` : il en explique les 
 - **Écran de clôture.** Il affiche le code de référence du RDV, avec un bouton « Copier le code »
   (presse-papiers) à transmettre au client pour un virement ou un paiement SumUp. Le code est
   ajouté à la réponse `GET /api/rdv/{id}/cloture/`.
+
+## D22 — Lot 16 : écriture d'agenda, Outlook, iCal
+
+- **Exécution de `ecrire_agenda`.** oauth-hub ne délivre le jeton Google ou Microsoft qu'au nom de
+  l'utilisateur connecté, et le jeton ne se garde pas (D3). Le worker ne peut donc pas écrire seul.
+  - La requête qui crée, déplace, qualifie, annule ou supprime un RDV, ou qui résout un conflit en
+    gardant l'app, met seulement la tâche en file (concurrence : une par RDV).
+  - La tâche est exécutée hors de cette requête par `POST /api/agenda/ecrire/` (nouvelle route,
+    authentifiée, réservée au professionnel). L'interface l'appelle juste après chaque changement ;
+    `POST /api/agenda/synchroniser/` l'appelle aussi. Le jeton passe en mémoire, il n'est jamais écrit.
+  - Ces tâches portent le drapeau `session` : le worker ne les prend jamais.
+  - Une modification faite alors que l'app est fermée (par exemple un import) est écrite à la
+    prochaine ouverture.
+  - **Pour revoir** : avec un compte de service oauth-hub, le worker pourrait écrire seul.
+- **Quels RDV.**
+  - Un RDV créé dans l'app est écrit dès sa création, même « à qualifier » (statut par défaut d'un
+    RDV saisi), sauf s'il est ignoré.
+  - Un RDV importé de l'agenda d'écriture lui-même n'y voit réécrire que ses heures (déplacement) ou
+    sa suppression (annulation), jamais son texte.
+  - Un RDV importé d'un autre agenda (iCal, Planity…) n'est pas recopié, pour éviter un doublon.
+  - Si l'agenda externe fait foi, rien n'est mis en file : l'app n'écrit jamais. iCal est en lecture
+    seule.
+  - Si deux connexions ont un agenda d'écriture, seule la première dans l'ordre des connecteurs
+    (Google, puis Outlook) écrit.
+- **Contenu de l'événement.**
+  - Titre « Nom Prénom — Prestations », la convention que la lecture sait relire.
+  - Lieu : l'adresse du RDV.
+  - Description : le code de référence et le téléphone du client. L'agenda est celui du
+    professionnel, et le guide demandait déjà le téléphone dans la description.
+  - Une annulation ou une suppression retire l'événement. Un événement supprimé de l'agenda entre
+    deux écritures est recréé (seulement pour un RDV de l'app).
+- **Pas de double à la relecture.** Un RDV écrit garde la source « app », avec l'identifiant de
+  l'événement, l'agenda et l'etag. La lecture reconnaît l'événement (source, ou app avec le même
+  agenda) ; un etag identique vaut « inchangé ».
+- **Échec.** Il est enregistré et visible, jamais silencieux :
+  - la tâche passe « échouée », avec un message fixe sans URL ;
+  - la connexion passe « en erreur » ou « à reconnecter » ;
+  - « À traiter » affiche « Rendez-vous non écrit dans l'agenda ».
+  - La synchronisation suivante remet en attente la dernière écriture échouée de chaque RDV.
+- **Outlook.**
+  - Lecture par Microsoft Graph : agendas `/me/calendars`, synchro incrémentale
+    `calendarView/delta` (deltaLink gardé par agenda, comme le syncToken Google), suppressions
+    reprises (`@removed`), événements sur la journée entière ignorés, heures demandées en UTC.
+  - Un lien de page qui ne vise pas `graph.microsoft.com/v1.0` est refusé : le jeton n'y part pas.
+  - Le jeton Microsoft vient d'oauth-hub, fournisseur `OAUTH_HUB_SLUG_MICROSOFT` (par défaut
+    `microsoft`, réglable par `env_set`).
+  - Le connecteur passe « disponible » et son guide est publié (migration 0022).
+- **iCal.** Le guide est complété : lecture seule, où trouver l'adresse secrète, délais des flux.
+  Les guides Google et Outlook expliquent l'agenda d'écriture et « quel agenda fait foi ».
+- **Actions humaines.**
+  - oauth-hub doit proposer un fournisseur Microsoft et, pour Google comme pour Microsoft, une
+    portée en écriture sur les agendas (`calendar.events` ; `Calendars.ReadWrite`).
+  - L'app doit figurer dans les « Apps autorisées » d'oauth-hub (déjà noté en D3).

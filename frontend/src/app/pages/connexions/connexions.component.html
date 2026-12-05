@@ -3,7 +3,7 @@
     <div>
       <a routerLink="/reglages" class="retour">‹ Réglages</a>
       <h1>Connexions</h1>
-      <p class="subtitle">Vos agendas (et bientôt vos sources de paiement) : l'app lit, vous qualifiez.</p>
+      <p class="subtitle">Vos agendas et vos sources de paiement : l'app lit, vous qualifiez ; quand elle fait foi, elle écrit vos RDV dans l'agenda choisi.</p>
     </div>
     @if (!ctx.lectureSeule()) {
       <div class="actions"><button class="btn btn-primary" type="button" [disabled]="enCours()" (click)="synchroniser()">
@@ -13,8 +13,8 @@
   @if (erreur()) { <p class="error-msg bandeau" role="alert">{{ erreur() }}</p> }
   @if (info()) { <p class="info-msg bandeau" role="status">{{ info() }}</p> }
   @if (lienGoogle()) {
-    <p class="avertissement" role="status">Votre compte Google n'est pas (ou plus) relié.
-      <a class="btn btn-secondary" [href]="lienGoogle()" target="_blank" rel="noopener noreferrer">Relier Google</a>
+    <p class="avertissement" role="status">Votre compte (Google ou Microsoft) n'est pas, ou plus, relié.
+      <a class="btn btn-secondary" [href]="lienGoogle()" target="_blank" rel="noopener noreferrer">Relier le compte</a>
       <span class="mute">puis revenez ici et cliquez « Tester ».</span></p>
   }
 
@@ -98,6 +98,13 @@
                       (change)="basculerAgenda(c, a.id, $any($event.target).checked)" /> {{ a.nom }} @if (a.principal) { <span class="mute">(principal)</span> }</label>
                   }
                 </div>
+                @if (ecrit(c)) {
+                  <div class="form-group"><label [for]="'ecr-' + c.id">Agenda d'écriture (quand l'app fait foi)</label>
+                    <select [id]="'ecr-' + c.id" [ngModel]="c.agenda_ecriture" (ngModelChange)="choisirEcriture(c, $event)">
+                      <option value="">— L'app n'écrit pas dans cet agenda —</option>
+                      @for (a of liste; track a.id) { <option [value]="a.id">{{ a.nom }}</option> }
+                    </select></div>
+                }
               </td></tr>
             }
           }

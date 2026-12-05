@@ -579,7 +579,8 @@ class AgendasConnectesParOauthHubRuleTests(ApiTestCase):
         c.refresh_from_db()
         self.assertEqual(c.etat, 'a_reconnecter')
 
-    def test_outlook_pas_encore_disponible(self):
+    def test_connecteur_bientot_refuse(self):
+        TypeConnecteur.objects.filter(slug='outlook').update(statut='bientot')
         r = self.pro().post('/api/connexions/', {'type': type_('outlook').pk}, format='json')
         self.assertEqual(r.status_code, 400)
 

@@ -36,14 +36,15 @@ class Definition:
     fonction: Callable
     one_per: str | None = None
     every: int | None = None
+    session: bool = False  # exige le jeton de l'utilisateur (D3) : jamais prise par le worker
 
 
 REGISTRE: dict[str, Definition] = {}
 
 
-def tache(nom: str, one_per: str | None = None, every: int | None = None):
+def tache(nom: str, one_per: str | None = None, every: int | None = None, session: bool = False):
     def deco(fn):
-        REGISTRE[nom] = Definition(nom, fn, one_per, every)
+        REGISTRE[nom] = Definition(nom, fn, one_per, every, session)
         return fn
     return deco
 
@@ -92,7 +93,8 @@ def prendre_suivante():
 
     with transaction.atomic():
         t = (TacheFond.objects.select_for_update(skip_locked=True)
-             .filter(statut='en_attente').order_by('cree_le', 'id').first())
+             .filter(statut='en_attente').exclude(nom__in=[d.nom for d in REGISTRE.values() if d.session])
+             .order_by('cree_le', 'id').first())
         if t is None:
             return None
         t.statut = 'en_cours'

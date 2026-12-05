@@ -62,6 +62,7 @@ urlpatterns = [
     path('reservations-payees/', paiements.ReservationsPayeesView.as_view()),
     path('exports/<str:objet>/', imports.ExportView.as_view()),
     path('agenda/synchroniser/', agenda.AgendaSynchroniserView.as_view()),
+    path('agenda/ecrire/', agenda.AgendaEcrireView.as_view()),
     path('trajets/recalculer/', deplacements.RecalculerTrajetsView.as_view()),
     path('rentabilite/', rentabilite.RentabiliteView.as_view()),
     path('rentabilite/simulation-prix/', rentabilite.SimulationPrixView.as_view()),

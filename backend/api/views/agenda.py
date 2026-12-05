@@ -13,6 +13,7 @@ from ..serializers.agenda import (ConflitAgendaSerializer, ConnexionSerializer, 
                                   RegleImportSerializer, TraceAgendaSerializer)
 from ..serializers.agenda import adresse_webhook
 from ..services import agenda as svc
+from ..services import ecriture_agenda as ecriture
 from ..services import synchro
 from ..services.stripe import ErreurStripe
 from ..services.sumup import ErreurSumup
@@ -22,7 +23,7 @@ LECTURE = ['get', 'head', 'options']
 
 
 def _erreur(exc: svc.ErreurAgenda) -> dict:
-    d = {'etat': 'a_reconnecter' if exc.cle in ('google_non_relie', 'google_refuse') else 'erreur', 'message': exc.message}
+    d = {'etat': 'a_reconnecter' if exc.cle in svc.A_RECONNECTER else 'erreur', 'message': exc.message}
     if exc.connect_url and exc.connect_url != '__resync__':
         d['connect_url'] = exc.connect_url
     return d
@@ -98,7 +99,7 @@ class ConnexionViewSet(ProViewSet):
                     raise Conflit('Renseignez d’abord les réglages de cette connexion.')
                 reponse['message'] = 'Réglages enregistrés.'
             elif c.type.slug in svc.CONNECTEURS_OAUTH:
-                agendas = svc.agendas_google(oauth_hub_client.jeton_keycloak(request))
+                agendas = svc.agendas(c, oauth_hub_client.jeton_keycloak(request))
                 reponse['message'] = f'Connexion vérifiée : {len(agendas)} agenda(s) visible(s).'
                 if not c.agendas_selectionnes:
                     reponse['message'] += ' Choisissez les agendas à lire.'
@@ -115,13 +116,13 @@ class ConnexionViewSet(ProViewSet):
 
     @action(detail=True, methods=['get'])
     def agendas(self, request, pk=None):
-        """Agendas Google visibles par le compte relié (pour choisir ceux à lire)."""
+        """Agendas Google ou Outlook visibles par le compte relié (pour choisir ceux à lire et celui où écrire)."""
         exiger_proprietaire(request)
         c = self.get_object()
         if c.type.slug not in svc.CONNECTEURS_OAUTH:
-            raise Conflit('Seule une connexion Google propose une liste d’agendas.')
+            raise Conflit('Seule une connexion Google ou Outlook propose une liste d’agendas.')
         try:
-            return Response({'agendas': svc.agendas_google(oauth_hub_client.jeton_keycloak(request))})
+            return Response({'agendas': svc.agendas(c, oauth_hub_client.jeton_keycloak(request))})
         except svc.ErreurAgenda as exc:
             return Response(_erreur(exc), status=status.HTTP_409_CONFLICT)
 
@@ -204,13 +205,14 @@ class ConflitAgendaViewSet(ProViewSet):
 
 
 class AgendaSynchroniserView(AccesMixin, APIView):
-    """Synchronise tout de suite les agendas du professionnel."""
+    """Synchronise tout de suite les agendas du professionnel (après avoir terminé ses écritures en attente)."""
 
     def post(self, request):
         exiger_proprietaire(request)
         owner = self.acces().owner_email
+        ecriture.executer_ecritures(owner, oauth_hub_client.jeton_keycloak(request))
         connexions = [c for c in Connexion.objects.filter(owner_email=owner, type__statut='disponible').select_related('type')
-                      if svc.lit_agenda(c) and c.type.slug != 'outlook']
+                      if svc.lit_agenda(c)]
         if not connexions:
             raise Conflit('Aucun agenda relié : ajoutez une connexion d’agenda dans les Réglages.')
         resultats = []
@@ -218,3 +220,13 @@ class AgendaSynchroniserView(AccesMixin, APIView):
             resultats.append(synchroniser_connexion(c, request))
         jobs = [r['job'] for r in resultats if r.get('job')]
         return Response({'job': jobs[0] if jobs else '', 'resultats': resultats})
+
+
+class AgendaEcrireView(AccesMixin, APIView):
+    """Exécute les écritures d'agenda en attente du professionnel (tâche `ecrire_agenda`), avec son jeton,
+    hors de la requête qui a modifié le RDV (D3, D22). L'interface l'appelle juste après chaque
+    création, déplacement ou annulation. Réservé au professionnel."""
+
+    def post(self, request):
+        exiger_proprietaire(request)
+        return Response(ecriture.executer_ecritures(self.acces().owner_email, oauth_hub_client.jeton_keycloak(request)))

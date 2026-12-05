@@ -971,19 +971,24 @@ python manage.py test
 - [x] Essai construit (`preview_deploy`) et servi sans erreur ; résultat noté sous « Vérifié le »
 **Vérifié le :** 2026-12-05 — suite backend complète en local (`runtests.sh`, 1314 tests) : OK ; tests nommés du lot (`tests_du_lot.sh 15` : AffectationsApiTests, OrdreDeRapprochementRuleTests, CodeDeReferenceTolerantRuleTests, 17 tests) : OK ; `npx ng build` sans erreur (avertissements connus : budget app.scss, modules CommonJS keycloak-js) ; aucune couleur en dur (grep) ; essai `preview_deploy` job 86da789f1f2eeeb2 réussi : `/dev-sacha-api/api/diagnostic-sources/` répond 403 sans jeton, `/dev-sacha/paiements/rapprochement` 200. Parcours navigateur connecté non fait (D5).
 
-## Lot 16 — Écriture d'agenda, Outlook, iCal   ·   statut : à faire
+## Lot 16 — Écriture d'agenda, Outlook, iCal   ·   statut : livré
 **Objectif :** Quand l'app fait foi, les RDV sont écrits dans l'agenda ; Outlook et iCal sont connectables ; guides Outlook et iCal rédigés.
 **Tâches :**
-- [ ] Toute route reste derrière `api/authentication.py` (jeton du client de l'app, groupes requis) ; chaque vue déclare qui a le droit de lire ou modifier quoi
-- [ ] Guides complets des connecteurs Outlook et iCal, publiés ; connecteurs passés « disponible »
-- [ ] Règle « Écriture vers l'agenda quand l'app fait foi » : Si ProfilPro.agenda_qui_fait_foi = app : création, déplacement et annulation d'un RDV sont écrits dans l'agenda d'écriture (Connexion.agenda_ecriture) par le job ecrire_agenda. Si agenda_externe : l'app n'écrit JAMAIS dans l'agenda, elle lit et enrichit seulement. (nature side_effect ; porte sur `RendezVous` ; tenue par `POST /api/rdv/`, `PATCH /api/rdv/{id}/`, `POST /api/rdv/{id}/annuler/`, `POST /api/conflits-agenda/{id}/resoudre/`) — appliquée côté serveur (jamais seulement dans l'interface)
-- [ ] Tâche de fond `ecrire_agenda` (async, déclenchée par `création, déplacement ou annulation d'un RDV quand l'app fait foi`, sur `RendezVous`, concurrence one_per:RendezVous) : Écrit le RDV dans l'agenda d'écriture (Google ou Outlook) et garde etag_externe. Jamais lancé si agenda_externe fait foi ni pour iCal.
+- [x] Toute route reste derrière `api/authentication.py` (jeton du client de l'app, groupes requis) ; chaque vue déclare qui a le droit de lire ou modifier quoi
+- [x] Guides complets des connecteurs Outlook et iCal, publiés ; connecteurs passés « disponible »
+- [x] Règle « Écriture vers l'agenda quand l'app fait foi » : Si ProfilPro.agenda_qui_fait_foi = app : création, déplacement et annulation d'un RDV sont écrits dans l'agenda d'écriture (Connexion.agenda_ecriture) par le job ecrire_agenda. Si agenda_externe : l'app n'écrit JAMAIS dans l'agenda, elle lit et enrichit seulement. (nature side_effect ; porte sur `RendezVous` ; tenue par `POST /api/rdv/`, `PATCH /api/rdv/{id}/`, `POST /api/rdv/{id}/annuler/`, `POST /api/conflits-agenda/{id}/resoudre/`) — appliquée côté serveur (jamais seulement dans l'interface)
+- [x] Tâche de fond `ecrire_agenda` (async, déclenchée par `création, déplacement ou annulation d'un RDV quand l'app fait foi`, sur `RendezVous`, concurrence one_per:RendezVous) : Écrit le RDV dans l'agenda d'écriture (Google ou Outlook) et garde etag_externe. Jamais lancé si agenda_externe fait foi ni pour iCal.
+- [x] Lecture Outlook (Microsoft Graph, jeton Microsoft délivré par oauth-hub au nom de l'utilisateur, jamais gardé — D3) : liste des agendas, synchro incrémentale (`calendarView/delta`), suppressions reprises
+- [x] Jeton amont hors session impossible (D3) : `ecrire_agenda` est mise en file par la requête qui modifie le RDV, puis exécutée par `POST /api/agenda/ecrire/` (appelé par l'interface juste après, et à chaque synchronisation), avec le jeton de l'utilisateur ; le worker ne la prend pas ; son échec est enregistré (tâche « échouée », connexion en erreur, « À traiter »)
+- [x] Un événement écrit par l'app est reconnu à la relecture (identifiant et etag gardés sur le RDV) : jamais réimporté en double
 **Tests à passer avant de clore le lot :**
-- [ ] `python manage.py test api.tests.EcritureVersLAgendaQuandLAppFaitFoiRuleTests` passe (le cas permis passe, le cas interdit est refusé avec un message clair)
-- [ ] `python manage.py test api.tests.EcrireAgendaJobTests` passe (la tâche lancée fait son travail hors de la requête ; son échec est enregistré et visible, jamais silencieux ; un second lancement concurrent est refusé (one_per:RendezVous) ; la file est simulée dans les tests)
-- [ ] `npm run build` du frontend sans erreur ; aucune couleur en dur dans les composants
-- [ ] Essai construit (`preview_deploy`) et servi sans erreur ; résultat noté sous « Vérifié le »
-**Vérifié le :**
+- [x] `python manage.py test api.tests.EcritureVersLAgendaQuandLAppFaitFoiRuleTests` passe (le cas permis passe, le cas interdit est refusé avec un message clair)
+- [x] `python manage.py test api.tests.EcrireAgendaJobTests` passe (la tâche lancée fait son travail hors de la requête ; son échec est enregistré et visible, jamais silencieux ; un second lancement concurrent est refusé (one_per:RendezVous) ; la file est simulée dans les tests)
+- [x] `python manage.py test api.tests.AgendaEcrireApiTests` passe : `POST /api/agenda/ecrire/` : réponse attendue pour un membre du groupe pro-domicile ; refus sans jeton ; refus (403) d'un jeton émis pour un autre client (`azp`) ; refus (403) d'un compte hors des groupes requis ; refus au comptable
+- [x] `python manage.py test api.tests.OutlookLectureTests` passe (connecteur disponible, guides Outlook et iCal complets et publiés, lecture incrémentale et suppressions, jeton jamais envoyé hors de Graph)
+- [x] `npm run build` du frontend sans erreur ; aucune couleur en dur dans les composants
+- [x] Essai construit (`preview_deploy`) et servi sans erreur ; résultat noté sous « Vérifié le »
+**Vérifié le :** 2026-12-05 — suite backend complète en local (`runtests.sh`, 1343 tests) : OK ; tests nommés du lot (`tests_du_lot.sh 16` : EcritureVersLAgendaQuandLAppFaitFoiRuleTests, EcrireAgendaJobTests, AgendaEcrireApiTests, OutlookLectureTests, 29 tests) : OK ; `makemigrations --check` : aucun changement ; `npx ng build` sans erreur (avertissements connus) ; aucune couleur en dur (grep) ; essai `preview_deploy` job b8782261ca2a95fc réussi : migration 0022 appliquée dans le schéma d'essai, Outlook « disponible », `POST /dev-sacha-api/api/agenda/ecrire/` 403 sans jeton, `/dev-sacha/reglages/connexions` 200. Écriture réelle dans Google/Outlook non essayée : il faut le fournisseur Microsoft et la portée en écriture côté oauth-hub (D22, action humaine) ; parcours navigateur non fait (D5).
 
 ## Lot 17 — Aide évolutive   ·   statut : à faire
 **Objectif :** Page d'aide, recherche, articles assainis, aide en contexte et diagnostic par connexion.

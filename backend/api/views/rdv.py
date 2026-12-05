@@ -14,6 +14,7 @@ from ..models import AdresseClient, Client, LigneRdv, Prestation, RendezVous, Va
 from ..serializers.rdv import (LigneRdvSerializer, ReouvertureRdvSerializer, RendezVousSerializer,
                                valider_ligne_depuis)
 from ..services import rdv as svc
+from ..services.ecriture_agenda import signaler, signaler_suppression
 from .base import AccesMixin, ProViewSet, exiger_proprietaire
 
 
@@ -83,6 +84,7 @@ class RendezVousViewSet(ProViewSet):
         if 'debut' not in donnees:
             raise ValidationError({'debut': 'Ce champ est obligatoire.'})
         rdv = svc.creer_rdv(self.acces().owner_email, donnees, prestations)
+        signaler(rdv)  # règle « Écriture vers l'agenda quand l'app fait foi »
         return self._rendu(rdv, status.HTTP_201_CREATED)
 
     def partial_update(self, request, *args, **kwargs):
@@ -92,12 +94,16 @@ class RendezVousViewSet(ProViewSet):
         ser = self.get_serializer(rdv, data=request.data, partial=True)
         ser.is_valid(raise_exception=True)
         ser.save(modifie_dans_app_le=timezone.now())
+        signaler(rdv)
         return self._rendu(rdv)
 
     def destroy(self, request, *args, **kwargs):
         exiger_proprietaire(request)
-        svc.exiger_modifiable(self.get_object())
-        return super().destroy(request, *args, **kwargs)
+        rdv = self.get_object()
+        svc.exiger_modifiable(rdv)
+        with transaction.atomic():
+            signaler_suppression(rdv)
+            return super().destroy(request, *args, **kwargs)
 
     # ── Lignes ──
     @action(detail=True, methods=['get', 'post'])
@@ -161,6 +167,7 @@ class RendezVousViewSet(ProViewSet):
             rdv = svc.qualifier(rdv, self.acces(), prestation, variante)
             if toujours:
                 regle_depuis(rdv, 'qualifier_avec_prestation', prestation)
+            signaler(rdv)  # titre complété (prestation) ou RDV importé devenu « prévu »
         return self._rendu(rdv)
 
     @action(detail=True, methods=['post'])
@@ -186,6 +193,7 @@ class RendezVousViewSet(ProViewSet):
         exiger_proprietaire(request)
         corps = dict(request.data.items()) if hasattr(request.data, 'items') else {}
         rdv = svc.transition(self.get_object(), 'annuler', self.acces(), corps)
+        signaler(rdv)
         reponse = self._rendu(rdv)
         if corps.get('_annulation'):
             from ..models import Annulation
