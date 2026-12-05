@@ -9,3 +9,5 @@ class ApiConfig(AppConfig):
     def ready(self):
         from . import taches
         taches.charger()
+        # Les services s'inscrivent aux points d'extension (services/crochets.py) à l'import.
+        from .services import rdv  # noqa: F401

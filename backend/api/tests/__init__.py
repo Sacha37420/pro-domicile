@@ -8,3 +8,8 @@ from .test_acces_socle import *  # noqa: F401,F403
 from .test_api_socle import *  # noqa: F401,F403
 from .test_regles_socle import *  # noqa: F401,F403
 from .test_infra import *  # noqa: F401,F403
+from .test_modeles_rdv import *  # noqa: F401,F403
+from .test_acces_rdv import *  # noqa: F401,F403
+from .test_etats_rdv import *  # noqa: F401,F403
+from .test_api_rdv import *  # noqa: F401,F403
+from .test_regles_rdv import *  # noqa: F401,F403

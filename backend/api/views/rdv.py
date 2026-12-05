@@ -1,0 +1,193 @@
+"""Vues des rendez-vous : liste/agenda, lignes, cycle de vie, clôture, réouverture, accueil."""
+from datetime import date
+
+from django.db import transaction
+from django.utils import timezone
+from rest_framework import status
+from rest_framework.decorators import action
+from rest_framework.exceptions import ValidationError
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from ..models import LigneRdv, Prestation, RendezVous, VariantePrestation
+from ..serializers.rdv import (LigneRdvSerializer, ReouvertureRdvSerializer, RendezVousSerializer,
+                               valider_ligne_depuis)
+from ..services import rdv as svc
+from .base import AccesMixin, ProViewSet, exiger_proprietaire
+
+
+def lire_date(valeur, nom):
+    if not valeur:
+        return None
+    try:
+        return date.fromisoformat(valeur)
+    except ValueError:
+        raise ValidationError({nom: 'Date attendue au format AAAA-MM-JJ.'})
+
+
+class RendezVousViewSet(ProViewSet):
+    queryset = (RendezVous.objects.select_related('client', 'adresse', 'canal')
+                .prefetch_related('lignes__prestation', 'lignes__variante'))
+    serializer_class = RendezVousSerializer
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        p = self.request.query_params
+        du, au = lire_date(p.get('du'), 'du'), lire_date(p.get('au'), 'au')
+        if du:
+            qs = qs.filter(debut__gte=svc.bornes_du_jour(du)[0])
+        if au:
+            qs = qs.filter(debut__lt=svc.bornes_du_jour(au)[1])
+        if p.get('statut'):
+            statuts = p['statut'].split(',')
+            inconnus = set(statuts) - set(dict(RendezVous.STATUTS))
+            if inconnus:
+                raise ValidationError({'statut': f'Statut inconnu : {", ".join(sorted(inconnus))}.'})
+            qs = qs.filter(statut__in=statuts)
+        if p.get('client'):
+            if not p['client'].isdigit():
+                raise ValidationError({'client': 'Identifiant de client attendu.'})
+            qs = qs.filter(client_id=int(p['client']))
+        return qs
+
+    def _rendu(self, rdv, code=status.HTTP_200_OK):
+        rdv = self.get_queryset().get(pk=rdv.pk)
+        data = dict(self.get_serializer(rdv).data)
+        data['avertissements'] = svc.avertissements(rdv)
+        return Response(data, status=code)
+
+    def create(self, request, *args, **kwargs):
+        exiger_proprietaire(request)
+        ser = self.get_serializer(data=request.data)
+        ser.is_valid(raise_exception=True)
+        donnees = dict(ser.validated_data)
+        prestations = donnees.pop('prestations', [])
+        if 'debut' not in donnees:
+            raise ValidationError({'debut': 'Ce champ est obligatoire.'})
+        rdv = svc.creer_rdv(self.acces().owner_email, donnees, prestations)
+        return self._rendu(rdv, status.HTTP_201_CREATED)
+
+    def partial_update(self, request, *args, **kwargs):
+        exiger_proprietaire(request)
+        rdv = self.get_object()
+        svc.exiger_modifiable(rdv)
+        ser = self.get_serializer(rdv, data=request.data, partial=True)
+        ser.is_valid(raise_exception=True)
+        ser.save(modifie_dans_app_le=timezone.now())
+        return self._rendu(rdv)
+
+    def destroy(self, request, *args, **kwargs):
+        exiger_proprietaire(request)
+        svc.exiger_modifiable(self.get_object())
+        return super().destroy(request, *args, **kwargs)
+
+    # ── Lignes ──
+    @action(detail=True, methods=['get', 'post'])
+    def lignes(self, request, pk=None):
+        rdv = self.get_object()
+        ctx = self.get_serializer_context()
+        if request.method == 'GET':
+            return Response(LigneRdvSerializer(rdv.lignes.select_related('prestation', 'variante'), many=True,
+                                               context=ctx).data)
+        exiger_proprietaire(request)
+        svc.exiger_modifiable(rdv)
+        ser = LigneRdvSerializer(data=request.data, context=ctx)
+        ser.is_valid(raise_exception=True)
+        if 'prestation' not in ser.validated_data:
+            raise ValidationError({'prestation': 'Ce champ est obligatoire.'})
+        ligne = svc.ajouter_ligne(rdv, **ser.validated_data)
+        return Response(LigneRdvSerializer(ligne, context=ctx).data, status=status.HTTP_201_CREATED)
+
+    @action(detail=True, methods=['get'])
+    def reouvertures(self, request, pk=None):
+        return Response(ReouvertureRdvSerializer(self.get_object().reouvertures.all(), many=True).data)
+
+    # ── Cycle de vie ──
+    def _action(self, request, nom):
+        exiger_proprietaire(request)
+        rdv = svc.transition(self.get_object(), nom, self.acces(), request.data)
+        return self._rendu(rdv)
+
+    @action(detail=True, methods=['post'])
+    def qualifier(self, request, pk=None):
+        exiger_proprietaire(request)
+        rdv = self.get_object()
+        prestation = variante = None
+        owner = self.acces().owner_email
+        if request.data.get('prestation') is not None:
+            prestation = Prestation.objects.filter(pk=request.data['prestation'], owner_email=owner).first()
+            if prestation is None:
+                raise ValidationError({'prestation': 'Prestation introuvable.'})
+        if request.data.get('variante') is not None:
+            variante = VariantePrestation.objects.filter(pk=request.data['variante'],
+                                                         prestation__owner_email=owner).first()
+            if variante is None:
+                raise ValidationError({'variante': 'Variante introuvable.'})
+        return self._rendu(svc.qualifier(rdv, self.acces(), prestation, variante))
+
+    @action(detail=True, methods=['post'])
+    def ignorer(self, request, pk=None):
+        return self._action(request, 'ignorer')
+
+    @action(detail=True, methods=['post'])
+    def confirmer(self, request, pk=None):
+        return self._action(request, 'confirmer')
+
+    @action(detail=True, methods=['post'])
+    def effectuer(self, request, pk=None):
+        return self._action(request, 'effectuer')
+
+    @action(detail=True, methods=['post'])
+    def annuler(self, request, pk=None):
+        return self._action(request, 'annuler')
+
+    @action(detail=True, methods=['post'], url_path='non-honore')
+    def non_honore(self, request, pk=None):
+        return self._action(request, 'non_honore')
+
+    # ── Clôture ──
+    @action(detail=True, methods=['get'])
+    def cloture(self, request, pk=None):
+        return Response(svc.preparer_cloture(self.get_object()))
+
+    @action(detail=True, methods=['post'])
+    def cloturer(self, request, pk=None):
+        exiger_proprietaire(request)
+        rdv = self.get_object()
+        resultat = svc.cloturer(rdv, request.data, self.acces(), valider_ligne_depuis(self.get_serializer_context()))
+        return Response(resultat)
+
+    @action(detail=True, methods=['post'])
+    def rouvrir(self, request, pk=None):
+        exiger_proprietaire(request)
+        trace = svc.rouvrir(self.get_object(), request.data.get('motif'), self.acces())
+        return Response(ReouvertureRdvSerializer(trace).data, status=status.HTTP_201_CREATED)
+
+
+class LigneRdvViewSet(ProViewSet):
+    queryset = LigneRdv.objects.select_related('rendez_vous', 'prestation', 'variante')
+    serializer_class = LigneRdvSerializer
+    chemin_proprietaire = 'rendez_vous__owner_email'
+    http_method_names = ['get', 'patch', 'delete', 'head', 'options']
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        rdv = self.request.query_params.get('rendez_vous')
+        if rdv and rdv.isdigit():
+            qs = qs.filter(rendez_vous_id=int(rdv))
+        return qs
+
+    def perform_update(self, serializer):
+        d = serializer.validated_data
+        svc.modifier_ligne(serializer.instance, d.get('quantite'), d.get('remise'))
+
+    @transaction.atomic
+    def perform_destroy(self, instance):
+        svc.exiger_modifiable(instance.rendez_vous)
+        instance.delete()
+
+
+class AujourdhuiView(AccesMixin, APIView):
+    def get(self, request):
+        jour = lire_date(request.query_params.get('date'), 'date')
+        return Response(svc.aujourdhui(self.acces().owner_email, jour))

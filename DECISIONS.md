@@ -98,3 +98,49 @@ revoir**. Ce fichier ne remplace pas `FEUILLE_DE_ROUTE.md` : il en explique les 
   lot 17.
 - Le géocodage d'une adresse est mis en file (tâche `geocoder_adresse`) seulement quand cette tâche
   existe (lot 10). Jusque-là, l'adresse est enregistrée sans coordonnées.
+
+## D9 — Clôture et accueil branchés par points d'extension (2026-12-05)
+
+- **Quoi.** La clôture (lot 3) annonce des effets qui appartiennent à des lots plus tardifs :
+  paiements et avance payée (lot 5), sorties de stock (lot 9), bons cadeaux, facture (lot 5), et
+  l'accueil annonce km et temps de route (lot 10) et l'encaissé (lot 5). Le lot 3 livre la clôture
+  complète côté RDV : transaction unique, lignes définitives, passage implicite par « effectué »,
+  calcul du reste à payer. Les autres effets passent par des points d'extension
+  (`services/crochets.py` : `AVANCE_PAYEE`, `PAYE_RDV`, `CLOTURE_PREPARER`, `CLOTURE_EFFETS`,
+  `REOUVERTURE_EFFETS`, `ANNULATION_EFFETS`, `ENCAISSE_JOUR`, `TOURNEE`), que chaque lot remplit.
+  Tant qu'un lot n'est pas livré, ses valeurs sont à zéro ou vides (`facture: null`,
+  `sorties_stock: []`, `km: 0`). Elles ne sont jamais inventées.
+- **Pourquoi.** Respecter l'ordre des lots sans coder deux fois la clôture, et garder « tout ou
+  rien » : un effet qui échoue annule toute la clôture.
+
+## Choix mineurs du lot 3 (2026-12-05)
+
+- **Avance à la création.** Elle est calculée à partir des prestations envoyées avec la création
+  (`prestations: [...]`). Pour chaque ligne dont la prestation porte une avance : un montant fixe,
+  ou un pourcentage du montant de la ligne. Si aucune ne porte d'avance, on prend le défaut du
+  profil, en montant ou en pourcentage du total. Si le module « avances » est inactif, elle vaut 0.
+  Une `avance_demandee` envoyée explicitement l'emporte. Elle n'est pas recalculée quand on ajoute
+  une ligne plus tard ; elle reste modifiable jusqu'à la clôture.
+- **Nature de l'avance.** Elle est reprise du profil, « arrhes » par défaut (présomption légale),
+  et vide quand l'avance vaut 0.
+- **Fin facultative à la création** quand des prestations sont données : la fin vaut le début plus
+  la durée des lignes (celle de la variante, si la ligne en a une).
+- **`remise`** est un montant en euros sur la ligne. Elle ne peut pas dépasser prix × quantité.
+- **Prix canal.** Le prix du canal l'emporte aussi sur une variante, comme le dit le cahier
+  (« puis prix par canal s'il existe »). Comme `PrixCanal` porte sur la prestation, toutes les
+  variantes ont alors le même prix sur ce canal.
+- **Chevauchement.** Un RDV « annulé » ou « ignoré » n'est pas compté. Un RDV « non honoré » l'est.
+- **Clôture sans prestation refusée** (400) : un RDV clôturé sans ligne fausserait le chiffre
+  d'affaires, la TVA et la rentabilité.
+- **Statut.** Il ne se modifie jamais par `PATCH` (400, avec un renvoi vers les actions). Une
+  action lancée depuis un mauvais état rend 409, avec les états de départ possibles.
+- **Qualifier.** `POST /api/rdv/{id}/qualifier/` accepte en option `prestation` et `variante`, qui
+  ajoutent une ligne. La règle « toujours comme ça » (RegleImport) arrive avec l'agenda (lot 16).
+- **Annulation par l'agenda.** La transition `a_qualifier/prevu/confirme → annule` du job
+  `sync_agendas` existe dans le service (`annuler_par_agenda`). Elle n'a pas de route : le job
+  arrive au lot 16.
+- **Réouvertures.** Elles se lisent par `GET /api/rdv/{id}/reouvertures/` et se créent uniquement
+  par `POST /api/rdv/{id}/rouvrir/`. Aucune route ne les modifie ni ne les supprime.
+- **« À traiter ».** La liste est calculée par des fournisseurs (`services/a_traiter.py`). Le
+  lot 3 fournit « RDV à qualifier » et « RDV passé non clôturé ». La route `/api/a-traiter/` et
+  les autres éléments arrivent au lot 5. L'accueil n'en donne que le nombre.

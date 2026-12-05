@@ -49,3 +49,21 @@ def canal(owner=PRO, nom='Canal test', **kw) -> CanalVente:
 
 def maintenant():
     return timezone.now()
+
+
+def rdv(owner=PRO, cl=None, debut=None, duree=60, statut='prevu', **kw):
+    from datetime import timedelta
+
+    from api.models import RendezVous
+    cl = cl or client(owner=owner)
+    debut = debut or timezone.now() + timedelta(days=1)
+    return RendezVous.objects.create(owner_email=owner, client=cl, debut=debut,
+                                     fin=debut + timedelta(minutes=duree), statut=statut, **kw)
+
+
+def ligne(r, p=None, quantite=1, **kw):
+    from api.models import LigneRdv
+    p = p or prestation(owner=r.owner_email)
+    kw.setdefault('prix_unitaire_ttc', p.prix_ttc)
+    kw.setdefault('taux_tva', p.taux_tva)
+    return LigneRdv.objects.create(rendez_vous=r, prestation=p, quantite=quantite, **kw)
