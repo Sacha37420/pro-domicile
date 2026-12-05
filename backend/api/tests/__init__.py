@@ -22,3 +22,4 @@ from .test_agenda import *  # noqa: F401,F403
 from .test_bons_stripe import *  # noqa: F401,F403
 from .test_stock import *  # noqa: F401,F403
 from .test_deplacements import *  # noqa: F401,F403
+from .test_risques import *  # noqa: F401,F403

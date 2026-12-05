@@ -244,6 +244,25 @@ def calculer_journee(owner_email: str, jour) -> dict:
             'rdv_sans_position': [r.pk for r in rdvs if position(r) is None]}
 
 
+def rechiffrer(owner_email: str, jours=None, depuis=None) -> int:
+    """Recalcule les coûts (certain, risque, nuit, lendemain de soirée) des trajets déjà tracés, sans
+    nouvel itinéraire : après une soirée déclarée ou un risque modifié. Trajets des RDV clôturés exclus."""
+    profil = ProfilPro.objects.filter(owner_email=owner_email).first()
+    qs = Trajet.objects.filter(owner_email=owner_email).select_related('vehicule', 'rdv_arrivee__adresse')
+    if jours is not None:
+        qs = qs.filter(date__in=list(jours))
+    if depuis is not None:
+        qs = qs.filter(date__gte=depuis)
+    n = 0
+    for t in qs:
+        if t.rdv_arrivee_id and t.rdv_arrivee.statut == 'cloture':
+            continue
+        chiffrer(t, t.vehicule, profil)
+        t.save(update_fields=['cout_certain', 'de_nuit', 'lendemain_de_soiree', 'cout_risque_attendu'])
+        n += 1
+    return n
+
+
 def recalculer_trajet(t: Trajet) -> Trajet:
     """Après une correction à la main (km) : méthode « saisie », coûts recalculés."""
     profil = ProfilPro.objects.filter(owner_email=t.owner_email).first()
@@ -288,7 +307,10 @@ def tournee(owner_email: str, jour, rdvs) -> dict:
         return {}
     trajets = list(Trajet.objects.filter(owner_email=owner_email, date=jour))
     return {'km': sum((t.km for t in trajets), ZERO), 'minutes_route': sum(t.duree_minutes for t in trajets),
-            'trajets': {t.rdv_arrivee_id: {'km': t.km, 'duree_minutes': t.duree_minutes, 'cout_certain': t.cout_certain}
+            'cout_certain': sum((t.cout_certain for t in trajets), ZERO),
+            'cout_risque': sum((t.cout_risque_attendu for t in trajets), ZERO),
+            'trajets': {t.rdv_arrivee_id: {'km': t.km, 'duree_minutes': t.duree_minutes, 'cout_certain': t.cout_certain,
+                                           'cout_risque_attendu': t.cout_risque_attendu}
                         for t in trajets if not t.retour and t.rdv_arrivee_id}}
 
 

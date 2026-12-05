@@ -364,10 +364,12 @@ def aujourdhui(owner_email: str, jour=None) -> dict:
                 .exclude(statut__in=STATUTS_HORS_AGENDA)
                 .select_related('client', 'adresse').prefetch_related('lignes__prestation', 'lignes__variante')
                 .order_by('debut'))
-    route = {'km': ZERO, 'minutes_route': 0, 'trajets': {}}
+    route = {'km': ZERO, 'minutes_route': 0, 'trajets': {}, 'cout_certain': ZERO, 'cout_risque': ZERO}
     for fn in crochets.TOURNEE:
         r = fn(owner_email, jour, rdvs) or {}
         route['km'] += Decimal(str(r.get('km', 0)))
+        route['cout_certain'] += Decimal(str(r.get('cout_certain', 0)))
+        route['cout_risque'] += Decimal(str(r.get('cout_risque', 0)))
         route['minutes_route'] += int(r.get('minutes_route', 0))
         route['trajets'].update(r.get('trajets', {}))
     tournee, attendu = [], ZERO
@@ -386,5 +388,6 @@ def aujourdhui(owner_email: str, jour=None) -> dict:
         })
     encaisse = sum((Decimal(str(fn(owner_email, jour))) for fn in crochets.ENCAISSE_JOUR), ZERO)
     return {'date': jour, 'tournee': tournee, 'km': arrondi(route['km']), 'minutes_route': route['minutes_route'],
+            'cout_deplacements': arrondi(route['cout_certain']), 'cout_risque': arrondi(route['cout_risque']),
             'attendu': arrondi(attendu), 'encaisse': arrondi(encaisse),
             'a_traiter': len(a_traiter.elements(owner_email))}

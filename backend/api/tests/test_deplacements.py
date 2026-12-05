@@ -217,6 +217,54 @@ class DeplacementsApiTests(ApiTestCase):
                          403)
         self.assertEqual(self.pro().get('/api/bareme-km/').status_code, 200)  # liste commune
 
+    # ── Routes des risques (lot 11) ──
+    def risque(self, **kw):
+        from api.models import Risque
+        kw.setdefault('libelle', 'PV test')
+        kw.setdefault('categorie', 'stationnement')
+        kw.setdefault('unite_exposition', 'par_trajet')
+        kw.setdefault('probabilite', D('0.01'))
+        kw.setdefault('montant_moyen', D('35'))
+        return Risque.objects.create(owner_email=PRO, **kw)
+
+    def test_risques_mensuel(self):
+        r = self.verifier_route('GET', f'/api/risques/mensuel/?mois={timezone.localdate():%Y-%m}')
+        self.assertIn('total', r.data)
+        self.assertIn('par_risque', r.data)
+
+    def test_incidents(self):
+        rq = self.risque()
+        r = self.verifier_route('POST', '/api/incidents/', {'date': timezone.now().isoformat(), 'risque': rq.pk,
+                                                            'montant_reel': '35'}, attendu=201)
+        self.assertIn('probabilite_proposee', r.data)
+        self.verifier_route('GET', '/api/incidents/')
+
+    def test_risques_recalibrer(self):
+        rq = self.risque()
+        r = self.verifier_route('POST', f'/api/risques/{rq.pk}/recalibrer/', {'probabilite': '0.02'})
+        self.assertEqual(D(r.data['probabilite']), D('0.02'))
+
+    def test_soirees(self):
+        r = self.verifier_route('POST', '/api/soirees/', {}, attendu=201)
+        self.assertIn('id', r.data)
+
+    def test_risques_crud(self):
+        self.verifier_route('GET', '/api/risques/')
+        r = self.verifier_route('POST', '/api/risques/', {'libelle': 'Rayure', 'categorie': 'sinistre',
+                                                          'unite_exposition': 'par_1000_km', 'probabilite': '0.05'},
+                                attendu=201)
+        self.verifier_route('PATCH', f'/api/risques/{r.data["id"]}/', {'montant_moyen': '150'})
+        self.verifier_route('DELETE', f'/api/risques/{r.data["id"]}/', attendu=204)
+
+    def test_risques_simuler(self):
+        rq = self.risque()
+        r = self.verifier_route('POST', '/api/risques/simuler/', {'mois': f'{timezone.localdate():%Y-%m}',
+                                                                  'risques': [{'id': rq.pk, 'probabilite': '0.5'}]})
+        self.assertIn('cout_mensuel', r.data)
+        self.assertIn('probabilite_mensuelle', r.data)
+        rq.refresh_from_db()
+        self.assertEqual(rq.probabilite, D('0.01'))  # rien n'est écrit
+
     def test_trajet_d_un_rdv_cloture_fige(self):
         r = f.rdv(statut='cloture')
         t = trajet(rdv_arrivee=r)

@@ -45,6 +45,7 @@ export class AppComponent implements OnInit {
   /** Module stock (actif par défaut) : sinon ses entrées sont masquées. */
   protected stockActif = signal(true);
   protected deplacementsActif = signal(true);
+  protected risquesActif = signal(true);
 
   readonly navItems = computed<NavItem[]>(() => [
     { path: '/aujourdhui',  label: "Aujourd'hui", abbr: 'Au' },
@@ -66,6 +67,7 @@ export class AppComponent implements OnInit {
       { path: '/deplacements/trajets', label: 'Trajets', abbr: 'Tj' },
       { path: '/deplacements/vehicules', label: 'Véhicules', abbr: 'Vé' },
     ] : []),
+    ...(this.risquesActif() && !this.ctx.lectureSeule() ? [{ path: '/deplacements/risques', label: 'Risques', abbr: 'Ri' }] : []),
     { path: '/imports',     label: 'Imports et exports', abbr: 'Im' },
     { path: '/reglages',    label: 'Réglages',    abbr: 'Ré' },
     { path: '/demarrage',   label: 'Démarrage',   abbr: 'Dé' },
@@ -80,7 +82,8 @@ export class AppComponent implements OnInit {
     this.accueil.rafraichirCompteur();
     this.profil.lire().subscribe({
       next: p => { this.facturesActif.set(!!p.module_factures_actif); this.stockActif.set(p.modules_actives?.['stock'] !== false);
-               this.deplacementsActif.set(p.modules_actives?.['deplacements'] !== false); },
+               this.deplacementsActif.set(p.modules_actives?.['deplacements'] !== false);
+               this.risquesActif.set(p.modules_actives?.['risques'] !== false); },
       error: () => {},
     });
   }

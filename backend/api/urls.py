@@ -2,7 +2,7 @@ from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
 from .views import MeView
-from .views import agenda, bons, deplacements, imports, paiements, rdv, socle, stock
+from .views import agenda, bons, deplacements, imports, paiements, rdv, risques, socle, stock
 
 router = DefaultRouter(trailing_slash=True)
 router.include_root_view = False
@@ -44,6 +44,9 @@ router.register('recettes', stock.LigneRecetteViewSet)
 router.register('vehicules', deplacements.VehiculeViewSet)
 router.register('bareme-km', deplacements.BaremeKmViewSet)
 router.register('trajets', deplacements.TrajetViewSet)
+router.register('risques', risques.RisqueViewSet)
+router.register('incidents', risques.IncidentViewSet)
+router.register('soirees', risques.SoireeDeclareeViewSet)
 
 urlpatterns = [
     path('me/', MeView.as_view()),

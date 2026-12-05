@@ -14,3 +14,4 @@ from .connexions import ConflitAgenda, Connexion, ExecutionSynchro, RegleImport,
 from .bons import AttestationPlateforme, BonCadeau, EvenementWebhook, UtilisationBon  # noqa: F401,E402
 from .stock import Achat, Article, Fournisseur, LigneAchat, LigneRecette, MouvementStock  # noqa: F401,E402
 from .deplacements import BaremeKm, Trajet, Vehicule  # noqa: F401,E402
+from .risques import Incident, Risque, SoireeDeclaree  # noqa: F401,E402

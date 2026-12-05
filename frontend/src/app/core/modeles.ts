@@ -80,6 +80,7 @@ export interface EcranCloture {
 export interface ResultatCloture { statut: StatutRdv; facture: number | null; reste_a_payer: Montant; }
 export interface Accueil {
   date: string; km: Montant; minutes_route: number; attendu: Montant; encaisse: Montant; a_traiter: number;
+  cout_deplacements?: Montant; cout_risque?: Montant;
   tournee: {
     rdv: number; code_reference: string; debut: string; fin: string; statut: StatutRdv;
     client: { id: number; nom: string }; adresse: string; prestations: string[]; montant_attendu_ttc: Montant;
@@ -330,3 +331,34 @@ export interface Trajet {
   de_nuit: boolean; lendemain_de_soiree: boolean; cout_certain: Montant; cout_risque_attendu: Montant;
   rdv_arrivee: number | null; client_nom: string | null; retour: boolean; vehicule: number | null; vehicule_nom: string | null;
 }
+
+// ── Lot 11 : risques ──
+export type CategorieRisque = 'stationnement' | 'vitesse' | 'fourriere' | 'sinistre' | 'comportement' | 'autre';
+export type UniteExposition = 'par_trajet' | 'par_100_km' | 'par_1000_km' | 'par_rdv_en_zone_urbaine' | 'par_trajet_de_nuit'
+  | 'par_trajet_lendemain_de_soiree';
+export const LIBELLES_CATEGORIE_RISQUE: Record<CategorieRisque, string> = {
+  stationnement: 'Stationnement', vitesse: 'Vitesse', fourriere: 'Fourrière', sinistre: 'Sinistre',
+  comportement: 'Comportement', autre: 'Autre',
+};
+export const LIBELLES_UNITE_EXPOSITION: Record<UniteExposition, string> = {
+  par_trajet: 'Par trajet', par_100_km: 'Par 100 km', par_1000_km: 'Par 1 000 km',
+  par_rdv_en_zone_urbaine: 'Par RDV en zone urbaine', par_trajet_de_nuit: 'Par trajet de nuit',
+  par_trajet_lendemain_de_soiree: 'Par trajet le lendemain d’une soirée',
+};
+export interface Risque {
+  id: number; libelle: string; categorie: CategorieRisque; unite_exposition: UniteExposition; probabilite: string;
+  montant_moyen: Montant; jours_immobilisation: string; hausse_assurance_annuelle: Montant;
+  conditions: { jours?: number[]; heures?: [number, number]; zones?: string[] }; actif: boolean;
+}
+export interface Incident {
+  id: number; date: string; montant_reel: Montant; jours_immobilisation_reels: string; piece: string; a_une_piece: boolean;
+  commentaire: string; risque: number; risque_libelle: string; trajet: number | null;
+}
+export interface IncidentDeclare extends Incident {
+  probabilite_actuelle: string; probabilite_proposee: string; expositions: string; incidents: number;
+}
+export interface RisqueMensuel {
+  mois: string; trajets: number; total: string; cout_mensuel: Montant;
+  par_risque: { risque: number | null; libelle: string; probabilite: string; cout_attendu: Montant }[];
+}
+export interface Simulation { cout_mensuel: Montant; probabilite_mensuelle: string; par_risque: RisqueMensuel['par_risque']; trajets: number; }

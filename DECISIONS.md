@@ -563,3 +563,54 @@ revoir**. Ce fichier ne remplace pas `FEUILLE_DE_ROUTE.md` : il en explique les 
   D'ici là, le coût de risque vaut 0 et « lendemain de soirée » vaut faux.
 - **Service Angular `deplacements`.** Il porte les routes de ce lot. Celles des risques (risques,
   incidents, soirées, simulation, mensuel) s'y ajoutent au lot risques.
+
+## D17 — Lot 11 : risques des déplacements
+
+- **Risques modèles.** Les cinq risques du cahier sont créés désactivés, avec une probabilité et des
+  montants à 0. Ils sont créés à la création du profil (`APRES_CREATION_PROFIL`), et la migration
+  `0017` les ajoute aux profils qui existent déjà.
+  - Aucune valeur par défaut n'est inventée : le cahier les fait « confirmer par le
+    professionnel ». **À régler par le développeur ou le professionnel.**
+  - Unités d'exposition choisies :
+    - PV de stationnement et fourrière : par RDV en zone urbaine ;
+    - excès de vitesse : par 100 km ;
+    - sinistre : par 1 000 km ;
+    - conduite après une soirée : par trajet le lendemain d'une soirée.
+- **Activation.** Un risque ne s'active que si sa probabilité est > 0 et qu'au moins un de ses
+  coûts (montant moyen, jours d'immobilisation ou hausse d'assurance) est > 0. Sinon : 400, avec
+  un message clair. Un risque nouvellement créé l'est désactivé dans l'interface.
+- **Conditions.** `conditions` accepte `{"jours": [0-6], "heures": [début, fin], "zones": [...]}`,
+  chaque clé étant facultative.
+  - 0 = lundi. Une plage horaire peut passer minuit.
+  - Zones : urbaine, periurbaine, rurale. La zone est celle de l'adresse du RDV d'arrivée.
+  - Toute autre clé est refusée.
+- **Exposition.**
+  - 1 par trajet ; km ÷ 100 ou ÷ 1 000 ;
+  - 1 si le RDV d'arrivée est en zone urbaine (le retour n'a pas de RDV d'arrivée : 0) ;
+  - 1 si le trajet est de nuit (plage du profil) ;
+  - 1 s'il part avant midi le lendemain d'une soirée déclarée. Une soirée finie après minuit vaut
+    pour la matinée du même jour civil.
+- **Trajets annuels** (pour répartir la hausse d'assurance). Ils sont extrapolés des 12 derniers
+  mois : n × 365 ÷ durée observée, avec une durée d'au moins 30 jours. Sans historique, la hausse
+  d'assurance n'est pas répartie (0).
+- **Recalibrage.**
+  - La période observée commence au plus tard entre la création du risque et il y a un an.
+  - b = expositions observées × 365 ÷ jours observés (30 jours au moins) ; a = p × b.
+  - p' est borné à [0, 1] et arrondi à 6 décimales.
+  - La proposition est rendue par `POST /api/incidents/` et n'est appliquée que par
+    `recalibrer`.
+- **Risque mensuel.** Il porte sur les trajets du mois déjà chiffrés (tournées calculées), passés
+  ou prévus. Sa formule est 1 − Π(1 − p × exposition), par risque et au total, avec une exposition
+  plafonnée à 1 par trajet pour rester une probabilité. Le simulateur suit le même calcul sur des
+  paramètres modifiés et n'écrit rien.
+- **Rechiffrage.** Toute modification d'un risque ou d'une soirée rechiffre les trajets à partir
+  d'aujourd'hui (après validation de la transaction), sans rappeler l'itinéraire IGN : les km
+  restent, seuls les coûts changent. Les trajets figés (RDV clôturés) ne bougent pas.
+- **Accès.**
+  - Risques, incidents et soirées : le professionnel seul. Le comptable reçoit 404, même avec un
+    partage, car ce sont des données de comportement.
+  - Les routes sont fermées (404) si le module `risques` est désactivé dans le profil.
+  - Un incident ne se modifie ni ne se supprime (lecture et création seulement). Sa pièce passe
+    par storage.
+- **Accueil.** Le bouton « Soirée » déclare une soirée finie maintenant, puis recharge l'accueil.
+  Le sous-titre de la tournée affiche le coût de déplacement et le coût de risque attendu.

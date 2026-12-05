@@ -2,13 +2,14 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AccueilService } from '../../core/accueil.service';
 import { AgendaService } from '../../core/agenda.service';
+import { DeplacementsService } from '../../core/deplacements.service';
 import { Accueil, BADGE_STATUT, LIBELLES_STATUT } from '../../core/modeles';
 import { messageErreur } from '../../core/erreurs';
 import { ContexteService } from '../../core/contexte.service';
 import { EurosPipe, HeurePipe, JourPipe } from '../../shared/format';
 
-/** Accueil : tournée du jour, encaissé / attendu, compteur « À traiter ». La déclaration de
- *  soirée (SoireeDeclaree) arrive avec les risques (lot 11). */
+/** Accueil : tournée du jour (coût des déplacements et du risque), encaissé / attendu, compteur
+ *  « À traiter », déclaration de soirée en un geste. */
 @Component({
   selector: 'app-aujourdhui',
   standalone: true,
@@ -22,6 +23,9 @@ import { EurosPipe, HeurePipe, JourPipe } from '../../shared/format';
     </div>
     @if (!ctx.lectureSeule()) {
       <div class="actions-entete">
+        <button class="btn btn-ghost" type="button" [disabled]="soiree()" (click)="declarerSoiree()"
+                title="Les trajets de demain matin seront comptés « lendemain de soirée »">
+          {{ soiree() ? 'Enregistrement…' : 'Soirée' }}</button>
         <button class="btn btn-secondary" type="button" [disabled]="synchro()" (click)="synchroniser()">
           {{ synchro() ? 'Synchronisation…' : 'Synchroniser l’agenda' }}</button>
         <a class="btn btn-primary" routerLink="/agenda">Nouveau rendez-vous</a>
@@ -38,7 +42,9 @@ import { EurosPipe, HeurePipe, JourPipe } from '../../shared/format';
     <div class="grille-tableau">
       <section class="card carte-tournee" aria-labelledby="t-tournee">
         <h2 id="t-tournee" class="titre-carte">Tournée du jour</h2>
-        <p class="sous-titre">{{ d.tournee.length }} rendez-vous · {{ d.km }} km · {{ d.minutes_route }} min de route</p>
+        <p class="sous-titre">{{ d.tournee.length }} rendez-vous · {{ d.km }} km · {{ d.minutes_route }} min de route
+          @if (d.cout_deplacements && +d.cout_deplacements) { · déplacements {{ d.cout_deplacements | euros }} }
+          @if (d.cout_risque && +d.cout_risque) { · risque {{ d.cout_risque | euros }} }</p>
         @if (d.tournee.length === 0) {
           <p class="empty-msg">Aucun rendez-vous aujourd'hui.</p>
         }
@@ -91,6 +97,8 @@ export class AujourdhuiComponent implements OnInit {
   protected libelle = LIBELLES_STATUT;
   protected badge = BADGE_STATUT;
   private agenda = inject(AgendaService);
+  private deplacements = inject(DeplacementsService);
+  protected soiree = signal(false);
   protected synchro = signal(false);
   protected info = signal('');
   protected lienReglages = signal(false);
@@ -109,6 +117,20 @@ export class AujourdhuiComponent implements OnInit {
         this.charger();
       },
       error: e => { this.synchro.set(false); this.lienReglages.set(true); this.info.set(messageErreur(e)); },
+    });
+  }
+
+  /** Pipeline « soirée » : POST /api/soirees/ (fin : maintenant) → GET /api/aujourdhui/ → coûts de
+   *  risque de la tournée à jour ; en cas d'erreur, message lisible. */
+  declarerSoiree(): void {
+    this.soiree.set(true);
+    this.deplacements.declarerSoiree().subscribe({
+      next: () => {
+        this.soiree.set(false); this.lienReglages.set(false);
+        this.info.set('Soirée enregistrée : les trajets de demain matin sont comptés « lendemain de soirée ».');
+        this.charger();
+      },
+      error: e => { this.soiree.set(false); this.lienReglages.set(false); this.info.set(''); this.erreur.set(messageErreur(e)); },
     });
   }
 
