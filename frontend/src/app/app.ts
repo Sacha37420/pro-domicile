@@ -53,6 +53,7 @@ export class AppComponent implements OnInit {
     { path: '/reservations-payees', label: 'Réservations payées', abbr: 'Rv' },
     ...(this.facturesActif() ? [{ path: '/factures', label: 'Factures', abbr: 'Fa' }] : []),
     { path: '/prestations', label: 'Prestations', abbr: 'Pr' },
+    { path: '/imports',     label: 'Imports et exports', abbr: 'Im' },
     { path: '/reglages',    label: 'Réglages',    abbr: 'Ré' },
     { path: '/demarrage',   label: 'Démarrage',   abbr: 'Dé' },
     ...(this.ctx.estAdmin ? [{ path: '/admin/listes', label: 'Listes communes', abbr: 'Li' }] : []),

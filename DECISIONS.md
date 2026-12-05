@@ -243,3 +243,49 @@ revoir**. Ce fichier ne remplace pas `FEUILLE_DE_ROUTE.md` : il en explique les 
   (et pourquoi : nature, délai), issue modifiable, n° du nouveau RDV pour un report, motif.
   L'annulation est aussi possible depuis « à qualifier ».
 - **Contrainte `affectation_score_0_1`** ajoutée en base, comme l'exige la feuille de route.
+
+## D12 — Imports : sources, articles et formats lus (2026-12-05)
+
+- **Articles.** Le modèle `Article` arrive avec le module stock. D'ici là :
+  - un import d'articles se dépose et le gabarit se télécharge ;
+  - l'analyse s'arrête sur un message lisible (« module stock pas encore disponible ») ;
+  - le lot stock inscrit sa gestion d'import dans `services/imports.GESTIONS['articles']` et son
+    export dans `EXPORTS_SUPPLEMENTAIRES['articles']`.
+- **Historique d'agenda.** La source lit le point d'extension `crochets.EVENEMENTS_AGENDA`, que
+  le lot agenda alimente. Tant qu'aucun agenda n'est relié, l'analyse le dit (« Aucun agenda
+  relié… »). Règle appliquée : titre normalisé revenu au moins 3 fois sur 365 jours, avec sa
+  durée la plus fréquente.
+- **Exports de plateformes.** Les formats de Planity, Treatwell et Wecasa ne sont pas publiés.
+  Leurs fichiers sont lus comme des tableaux (CSV ou xlsx) et les colonnes sont reconnues par
+  synonymes (« Nom du service », « Tarif », « Durée »…). L'utilisateur corrige la correspondance
+  si besoin, puis elle est mémorisée.
+- **Formats lus.**
+  - CSV : séparateur `;`, `,` ou tabulation, détecté sur la première ligne ; encodage UTF-8,
+    sinon Windows-1252.
+  - Excel : `.xlsx`, avec la dépendance `openpyxl` ajoutée à l'image. L'ancien `.xls` est refusé
+    avec un message clair.
+  - vCard : versions 2.1 à 4.0.
+  - Texte collé : comme un CSV.
+- **Valeurs françaises acceptées.**
+  - Prix : « 55,00 € », « 1 234,50 ».
+  - Durée : « 1h30 », « 01:30 », « 45 min ». Une durée vide donne 30 min (D8).
+  - TVA : « 5,5 % », « 0,2 ». Une TVA vide donne 20.
+- **Variante.** Une ligne avec une variante ajoute la variante à la prestation du même nom, et
+  crée la prestation si elle n'existe pas.
+- **Client sans nom mais avec un prénom.** Le prénom devient le nom.
+- **Doublons dans le fichier lui-même.** La seconde ligne passe en erreur (« doublon de la
+  ligne n »).
+- **Mise à jour d'un doublon.** Elle reprend le prix, la durée et la TVA d'une prestation (prix
+  et durée pour une variante). Pour un client, elle reprend les champs non vides (nom, prénom,
+  téléphone, email, notes) et ajoute l'adresse si elle est nouvelle. Le rapport garde les
+  valeurs d'avant.
+- **Annulation.** Elle est refusée si un élément créé a servi : prestation ou variante dans une
+  ligne de RDV (et les autres utilisations déclarées par les lots suivants), client avec des RDV
+  ou des factures.
+- **Routes ajoutées.**
+  - `/api/correspondances-memorisees/` : CRUD du propriétaire, exigé par les tests de droits.
+  - `PATCH` / `DELETE` sur un import : un import appliqué ne se supprime pas, il s'annule.
+- **Comptable.** Il n'a aucun accès aux imports, aux exports, ni aux correspondances (« owner »
+  seul dans la spécification).
+- **Aperçu.** Il est paginé par 100 lignes. Une ligne en doublon sans décision explicite est
+  ignorée (défaut de la spécification).

@@ -24,6 +24,8 @@ export const routes: Routes = [
         path: 'factures', canActivate: [moduleActif('factures')],
         loadComponent: () => import('./pages/factures/factures.component').then(m => m.FacturesComponent),
       },
+      { path: 'imports', loadComponent: () => import('./pages/imports/imports.component').then(m => m.ImportsComponent) },
+      { path: 'imports/nouveau', loadComponent: () => import('./pages/import-nouveau/import-nouveau.component').then(m => m.ImportNouveauComponent) },
       { path: 'reglages', loadComponent: () => import('./pages/reglages/reglages.component').then(m => m.ReglagesComponent) },
       {
         path: 'admin/listes', canActivate: [adminSeulement],

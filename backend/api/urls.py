@@ -2,7 +2,7 @@ from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
 from .views import MeView
-from .views import paiements, rdv, socle
+from .views import imports, paiements, rdv, socle
 
 router = DefaultRouter(trailing_slash=True)
 router.include_root_view = False
@@ -24,6 +24,8 @@ router.register('paiements', paiements.PaiementViewSet)
 router.register('affectations', paiements.AffectationViewSet)
 router.register('annulations', paiements.AnnulationViewSet)
 router.register('factures', paiements.FactureViewSet)
+router.register('imports', imports.ImportViewSet)
+router.register('correspondances-memorisees', imports.CorrespondanceMemoriseeViewSet)
 
 urlpatterns = [
     path('me/', MeView.as_view()),
@@ -33,5 +35,6 @@ urlpatterns = [
     path('rapprochement/', paiements.RapprochementView.as_view()),
     path('a-traiter/', paiements.ATraiterView.as_view()),
     path('reservations-payees/', paiements.ReservationsPayeesView.as_view()),
+    path('exports/<str:objet>/', imports.ExportView.as_view()),
     path('', include(router.urls)),
 ]

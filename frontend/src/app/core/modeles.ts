@@ -164,3 +164,36 @@ export const LIBELLES_STATUT_FACTURE: Record<string, string> = {
   brouillon: 'Brouillon', emise: 'Émise', envoyee: 'Envoyée', payee: 'Payée',
 };
 export const BADGE_GRAVITE: Record<string, string> = { urgent: 'badge-red', attention: 'badge-yellow', info: 'badge-blue' };
+
+// ── Lot 6 : imports et exports ──
+export type ObjetImport = 'prestations' | 'clients' | 'articles';
+export interface ImportFichier {
+  id: number; objet: ObjetImport; source: string; fichier: string; contenu_colle: string;
+  correspondance: Record<string, string>; statut: 'depose' | 'analyse' | 'a_valider' | 'applique' | 'annule';
+  rapport: RapportImport | Record<string, never>; cree_le: string; applique_le: string | null; annule_le: string | null;
+  resume: ResumeImport | Record<string, never>; erreur: string;
+}
+export interface ResumeImport { total: number; creer: number; doublons: number; erreurs: number; }
+export interface LigneApercu {
+  ligne: number; valeurs: Record<string, string>; erreurs: string[]; action: 'creer' | 'ignorer' | 'erreur';
+  doublon: { id: number; nom: string } | null;
+}
+export interface ApercuImport {
+  statut: string; entetes?: string[]; correspondance?: Record<string, string>; origine_correspondance?: string;
+  colonnes_attendues?: { champ: string; entete: string; requis: boolean }[]; colonnes_manquantes?: string[];
+  erreur?: string; lignes: LigneApercu[]; resume: ResumeImport | Record<string, never>; page: number; count: number;
+}
+export interface RapportImport {
+  crees: Record<string, number[]>; mis_a_jour: { modele: string; id: number; avant: Record<string, unknown> }[];
+  ignores: number[]; erreurs: { ligne: number; erreurs: string[] }[];
+  resume: { crees: number; mis_a_jour: number; ignores: number; erreurs: number };
+}
+export const LIBELLES_SOURCE: Record<string, string> = {
+  csv: 'Fichier CSV', excel: 'Fichier Excel (.xlsx)', copier_coller: 'Copier-coller', modeles_metier: 'Modèles de mon métier',
+  historique_agenda: 'Historique de mon agenda', export_plateforme: 'Export Planity / Treatwell / Wecasa',
+  vcard: 'Contacts (vCard)', export_pro_domicile: 'Export Pro Domicile',
+};
+export const LIBELLES_OBJET: Record<ObjetImport, string> = { prestations: 'Prestations', clients: 'Clients', articles: 'Articles' };
+export const LIBELLES_STATUT_IMPORT: Record<string, string> = {
+  depose: 'Déposé', analyse: 'En analyse', a_valider: 'À valider', applique: 'Appliqué', annule: 'Annulé',
+};

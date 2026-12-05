@@ -27,3 +27,8 @@ ANNULATION_EFFETS: list = []
 ENCAISSE_JOUR: list = []
 # fn(owner_email, jour: date, rdvs: list) -> dict(km, minutes_route, trajets={rdv_id: {...}}).
 TOURNEE: list = []
+
+# ── Imports (lot 6) ──
+# fn(owner_email, depuis: datetime) -> list[(titre, duree_minutes, debut)] : événements des agendas reliés
+# (source d'import « historique_agenda » ; le lot agenda s'y inscrit).
+EVENEMENTS_AGENDA: list = []

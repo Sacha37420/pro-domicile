@@ -11,3 +11,14 @@ def rapprocher(t):
     p = Paiement.objects.filter(pk=t.objet_id).first()
     if p is not None:
         faire(p)
+
+
+@tache('analyser_import', one_per='Import')
+def analyser_import(t):
+    """Lit le fichier ou la source, détecte les colonnes, repère doublons et erreurs ; écrit l'aperçu
+    et passe l'import à « à valider ». N'écrit aucune donnée métier."""
+    from ..models import Import
+    from ..services.imports import analyser
+    imp = Import.objects.filter(pk=t.objet_id).first()
+    if imp is not None and imp.statut == 'analyse':
+        analyser(imp)
