@@ -24,6 +24,13 @@ export const routes: Routes = [
         path: 'factures', canActivate: [moduleActif('factures')],
         loadComponent: () => import('./pages/factures/factures.component').then(m => m.FacturesComponent),
       },
+      ...[
+        { path: 'stock/articles', c: () => import('./pages/stock/articles.component').then(m => m.ArticlesComponent) },
+        { path: 'stock/achats', c: () => import('./pages/stock/achats.component').then(m => m.AchatsComponent) },
+        { path: 'stock/achats/:id', c: () => import('./pages/stock/achat.component').then(m => m.AchatComponent) },
+        { path: 'stock/inventaire', c: () => import('./pages/stock/inventaire.component').then(m => m.InventaireComponent) },
+        { path: 'stock/mouvements', c: () => import('./pages/stock/mouvements.component').then(m => m.MouvementsComponent) },
+      ].map(r => ({ path: r.path, canActivate: [moduleActif('stock')], loadComponent: r.c })),
       { path: 'imports', loadComponent: () => import('./pages/imports/imports.component').then(m => m.ImportsComponent) },
       { path: 'imports/nouveau', loadComponent: () => import('./pages/import-nouveau/import-nouveau.component').then(m => m.ImportNouveauComponent) },
       { path: 'reglages', loadComponent: () => import('./pages/reglages/reglages.component').then(m => m.ReglagesComponent) },

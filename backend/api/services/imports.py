@@ -578,7 +578,9 @@ def appliquer(imp: Import, decisions: dict) -> dict:
 
 # ── Annulation ───────────────────────────────────────────────────────────────
 MODELES = {'prestation': Prestation, 'variante': VariantePrestation, 'categorie': CategoriePrestation,
-           'client': Client}
+           'client': Client}  # le lot stock y inscrit « article »
+# fn(rapport) -> list[str] : éléments créés par l'import qui ont servi (le lot stock s'y inscrit).
+UTILISATIONS_IMPORT: list = []
 
 
 def utilisations(rapport: dict) -> list[str]:
@@ -595,6 +597,8 @@ def utilisations(rapport: dict) -> list[str]:
             out.append(f'Client « {c} » : a des rendez-vous')
         if c.factures.exists():
             out.append(f'Client « {c} » : a des factures')
+    for fn in UTILISATIONS_IMPORT:
+        out += fn(rapport)
     return out
 
 
@@ -609,8 +613,9 @@ def annuler(imp: Import) -> Import:
             raise Conflit('Annulation impossible : des éléments créés par cet import ont déjà servi.',
                           elements_utilises=utilises)
         crees = imp.rapport.get('crees', {})
-        for modele in ('variante', 'prestation', 'categorie', 'client'):
-            MODELES[modele].objects.filter(pk__in=crees.get(modele, []), import_origine=imp).delete()
+        for modele in ('variante', 'prestation', 'categorie', 'client', 'article'):
+            if modele in MODELES:
+                MODELES[modele].objects.filter(pk__in=crees.get(modele, []), import_origine=imp).delete()
         for m in imp.rapport.get('mis_a_jour', []):
             obj = MODELES[m['modele']].objects.filter(pk=m['id']).first()
             if obj is not None:

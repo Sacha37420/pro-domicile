@@ -6,7 +6,8 @@ import { PrestationsService } from '../../core/prestations.service';
 import { AccueilService } from '../../core/accueil.service';
 import { ContexteService } from '../../core/contexte.service';
 import { champsEnErreur, messageErreur } from '../../core/erreurs';
-import { EcranCloture, MOYENS_MANUELS, Prestation } from '../../core/modeles';
+import { Article, EcranCloture, MOYENS_MANUELS, Prestation, SortieStock } from '../../core/modeles';
+import { StockService } from '../../core/stock.service';
 import { ProfilService } from '../../core/profil.service';
 import { EurosPipe } from '../../shared/format';
 
@@ -40,6 +41,7 @@ export class ClotureComponent implements OnInit {
   private accueil = inject(AccueilService);
   protected ctx = inject(ContexteService);
   private profil = inject(ProfilService);
+  private stockApi = inject(StockService);
   protected Math = Math;
   protected moyens = MOYENS_MANUELS;
   protected modePaiement: 'aucun' | 'saisir' | 'rattacher' = 'aucun';
@@ -68,6 +70,13 @@ export class ClotureComponent implements OnInit {
     const avantBon = Math.max(0, this.total() - Number(this.ecran()?.avance_payee ?? 0));
     return b.montant ? Number(b.montant.replace(',', '.')) || 0 : Math.min(Number(choisi.solde), avantBon);
   });
+  /** Sorties de stock : proposées par le serveur ; envoyées seulement si l'utilisateur les a corrigées
+   *  (sinon le serveur les recalcule sur les prestations définitives). */
+  protected sorties = signal<SortieStock[]>([]);
+  protected sortiesModifiees = false;
+  protected stockActif = signal(true);
+  protected articles = signal<Article[]>([]);
+  protected ajoutProduit: number | null = null;
   protected reste = computed(() => Math.max(0, this.total() - Number(this.ecran()?.avance_payee ?? 0) - this.montantBon()));
 
   protected get id(): number { return Number(this.route.snapshot.paramMap.get('id')); }
@@ -76,6 +85,7 @@ export class ClotureComponent implements OnInit {
     this.api.ecranCloture(this.id).subscribe({
       next: e => {
         this.ecran.set(e);
+        this.sorties.set((e.sorties_stock ?? []) as SortieStock[]);
         this.lignes.set(e.lignes.map(l => ({
           id: l.id, prestation: l.prestation, quantite: l.quantite, remise: l.remise, prix: l.prix_unitaire_ttc,
           nom: l.prestation_nom + (l.variante_libelle ? ` — ${l.variante_libelle}` : ''),
@@ -84,7 +94,29 @@ export class ClotureComponent implements OnInit {
       error: e => this.erreur.set(messageErreur(e)),
     });
     this.prestationsApi.lister({ active: true, archivee: false }).subscribe(p => this.prestations.set(p.results));
-    this.profil.lire().subscribe({ next: p => this.facturesActif.set(!!p.module_factures_actif), error: () => {} });
+    this.profil.lire().subscribe({
+      next: p => { this.facturesActif.set(!!p.module_factures_actif); this.stockActif.set(p.modules_actives?.['stock'] !== false); },
+      error: () => {},
+    });
+    this.stockApi.articles({ actif: true }).subscribe({ next: p => this.articles.set(p.results), error: () => {} });
+  }
+
+  majSortie(i: number, v: string): void {
+    this.sortiesModifiees = true;
+    this.sorties.update(ss => ss.map((s, j) => j === i ? { ...s, quantite: v } : s));
+  }
+  retirerSortie(i: number): void {
+    this.sortiesModifiees = true;
+    this.sorties.update(ss => ss.filter((_, j) => j !== i));
+  }
+  ajouterSortie(): void {
+    const a = this.articles().find(x => x.id === this.ajoutProduit);
+    if (!a) return;
+    this.sortiesModifiees = true;
+    if (!this.sorties().some(s => s.article === a.id)) {
+      this.sorties.update(ss => [...ss, { article: a.id, article_nom: a.nom, unite_usage: a.unite_usage, quantite: '1' }]);
+    }
+    this.ajoutProduit = null;
   }
 
   /** Montant payé dans le geste de clôture (pour le récapitulatif). */
@@ -152,7 +184,9 @@ export class ClotureComponent implements OnInit {
       lignes: this.lignes().map(l => l.id
         ? { id: l.id, quantite: l.quantite, remise: l.remise || '0' }
         : { prestation: l.prestation, quantite: l.quantite, remise: l.remise || '0' }),
-      sorties_stock: this.ecran()?.sorties_stock ?? [],
+      sorties_stock: this.sortiesModifiees
+        ? this.sorties().map(x => ({ article: x.article, quantite: String(x.quantite).replace(',', '.').trim() || '0' }))
+        : null,
       bons: this.bon().id ? [{ bon: this.bon().id, montant: this.montantBon().toFixed(2) }] : [],
       paiement: this.corpsPaiement(),
       facturer: this.facturesActif() && this.facturer,

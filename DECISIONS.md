@@ -431,3 +431,68 @@ revoir**. Ce fichier ne remplace pas `FEUILLE_DE_ROUTE.md` : il en explique les 
     fichier est relu par le serveur dans storage.
 - **Diagnostic des sources.** La route `GET /api/connexions/{id}/diagnostic/` du service
   `connexions` arrive avec le lot du diagnostic des sources.
+
+## D15 — Stock : CUMP, sorties à la clôture, coût de revient (lot 9)
+
+- **Calculé, jamais stocké.**
+  - La quantité en stock et le CUMP se calculent depuis le journal des mouvements, dans l'ordre
+    (date d'écriture, puis identifiant).
+  - Une entrée (quantité positive) recalcule le CUMP. Une sortie se fait au CUMP du moment, qui ne
+    change pas.
+  - Stock vide ou négatif : la prochaine entrée fixe le CUMP à son propre coût.
+  - Le coût unitaire garde 6 décimales (0,025 € le ml) et les quantités 3.
+- **Date des entrées d'achat.** Une entrée porte l'instant de la validation, pas la date de la
+  facture : valider un achat ancien ne réécrit pas le coût des sorties déjà faites.
+- **Stock négatif permis.** Il arrive quand un achat n'est pas encore saisi. Il apparaît sous le
+  seuil dans « À traiter ».
+- **Achat.**
+  - Le fournisseur est facultatif (achat en magasin).
+  - Les totaux sont recalculés par le serveur à chaque ligne ajoutée, modifiée ou retirée.
+  - Le statut ne s'écrit jamais directement (400) : seule l'action « valider » le change.
+  - Un achat validé, ses lignes et sa suppression sont refusés (409).
+  - Une ligne prend par défaut le taux de TVA de l'article.
+  - Pièce : PDF, JPEG, PNG ou HEIC, 10 Mo au plus, déposée dans storage et relue par le serveur
+    (`GET /api/achats/{id}/piece/`).
+- **Article.**
+  - Il ne se supprime pas dès qu'il a des achats, des mouvements ou une recette (409 : décochez
+    « actif »).
+  - Son facteur ne change plus après un achat, et son unité d'usage plus après un mouvement : le
+    stock passé deviendrait faux.
+- **Mouvements saisis à la main** (`POST /api/mouvements-stock/`, exigé par les tests de droits).
+  - Seuls perte, retour et ajustement sont acceptés. Les entrées viennent des achats validés, les
+    sorties des clôtures.
+  - Une perte est toujours une sortie, au CUMP du moment.
+  - Ni modification ni suppression (405).
+- **Recette.**
+  - La spécification impose une ligne par (prestation, article).
+  - Une ligne avec une variante ne vaut que pour cette variante ; sans variante, pour toute la
+    prestation.
+  - Conséquence : un article ne peut pas avoir deux quantités selon la variante (écart noté).
+- **Clôture.**
+  - `sorties_stock` absent ou nul : les sorties sont recalculées sur les prestations définitives.
+  - Une liste est prise telle quelle (vide : rien ne sort).
+  - L'écran n'envoie la liste que si l'utilisateur l'a corrigée.
+  - Réouverture : un mouvement « retour » par article, au coût de la sortie. Une nouvelle clôture
+    ressort donc sans double compte.
+- **Module stock désactivé.**
+  - Toutes les routes du module (dont recettes, inventaire, sorties proposées) répondent 403,
+    avec un message.
+  - Ni sortie à la clôture, ni retour à la réouverture, ni alerte de seuil.
+  - Le coût de revient reste lisible, sans les matières.
+  - L'import d'articles reste possible : c'est de la saisie, pas un calcul.
+- **Coût matière selon le régime.**
+  - Le coût est Σ quantité de recette × CUMP HT, plus la part de TVA d'achat qui reste un coût.
+  - En franchise, toute la TVA d'achat est un coût. Au réel, seule la part non récupérable
+    (100 − % récupérable) en est un.
+  - Cette part est la moyenne, pondérée par le HT, des lignes d'achats validés de l'article. Sans
+    achat validé, on prend le taux de l'article en franchise et 0 au réel.
+  - Le temps est rendu en minutes. Son coût passe par le point d'extension `COUT_TEMPS`, que
+    remplira le lot charges et rentabilité.
+- **Import d'articles** (lot imports, débloqué ici).
+  - Colonnes : nom, référence, unité (= unité d'achat), TVA.
+  - Unité d'usage reconnue (ml, g, pièce, cm, dose), sinon « pièce », avec un facteur de 1.
+  - Le prix du fichier n'entre pas en stock.
+  - L'annulation est refusée si un article créé a servi.
+  - Export : prix = CUMP × facteur × (1 + TVA).
+- **Autoliquidation.** Le pays du fournisseur est saisi et montré. Son effet sur le bilan de TVA
+  arrive au lot TVA.

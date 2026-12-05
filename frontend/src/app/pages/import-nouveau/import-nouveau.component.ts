@@ -49,7 +49,7 @@ const LIBELLES_CHAMP: Record<string, string> = {
           <select id="i-source" name="source" [(ngModel)]="source">
             @for (s of sources(); track s) { <option [value]="s">{{ libSource[s] }}</option> }
           </select></div>
-        @if (objet === 'articles') { <p class="mute">Les articles s'importeront avec le module stock : vous pouvez déjà télécharger le gabarit.</p> }
+        @if (objet === 'articles') { <p class="mute">Le prix du fichier n'entre pas en stock : le stock et le coût moyen viennent des achats validés. Vérifiez ensuite l'unité d'usage et le facteur de chaque article.</p> }
         <div class="navigation">
           <button class="btn btn-ghost" type="button" (click)="gabarit()">Télécharger le gabarit CSV</button>
           <button class="btn btn-primary" type="button" (click)="etape.set(1)">Suivant</button>

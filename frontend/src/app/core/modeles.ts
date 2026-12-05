@@ -253,3 +253,49 @@ export const LIBELLES_STATUT_BON: Record<StatutBon, string> = {
 export const BADGE_STATUT_BON: Record<StatutBon, string> = {
   actif: 'badge-green', partiellement_utilise: 'badge-blue', utilise: 'badge-gray', expire: 'badge-yellow', annule: 'badge-red',
 };
+
+// ── Lot 9 : stock ──
+export type UniteUsage = 'ml' | 'g' | 'piece' | 'cm' | 'dose';
+export const UNITES_USAGE: { valeur: UniteUsage; libelle: string }[] = [
+  { valeur: 'ml', libelle: 'ml' }, { valeur: 'g', libelle: 'g' }, { valeur: 'piece', libelle: 'pièce' },
+  { valeur: 'cm', libelle: 'cm' }, { valeur: 'dose', libelle: 'dose' },
+];
+export interface Fournisseur { id: number; nom: string; email: string; site: string; pays: string; }
+export interface Article {
+  id: number; nom: string; reference: string; unite_usage: UniteUsage; unite_achat: string; facteur_conversion: string;
+  seuil_alerte: string | null; taux_tva_achat: TauxTva; actif: boolean; import_origine: number | null;
+  quantite_en_stock: string; cump_ht: string; sous_seuil: boolean;
+}
+export interface LigneAchat {
+  id: number; achat: number; article: number; article_nom: string; unite_achat: string; quantite_achat: string;
+  prix_unitaire_ht: string; taux_tva: TauxTva; tva_recuperable_pct: string; montant_ht: string;
+}
+export type StatutAchat = 'brouillon' | 'valide';
+export interface Achat {
+  id: number; date: string; numero_facture_fournisseur: string; fournisseur: number | null; fournisseur_nom: string | null;
+  total_ht: Montant; total_tva: Montant; total_ttc: Montant; piece: string; a_une_piece: boolean; paye_le: string | null;
+  statut: StatutAchat; lignes: LigneAchat[];
+}
+export type TypeMouvement = 'entree_achat' | 'sortie_rdv' | 'ajustement_inventaire' | 'perte' | 'retour';
+export const LIBELLES_TYPE_MOUVEMENT: Record<TypeMouvement, string> = {
+  entree_achat: 'Entrée (achat)', sortie_rdv: 'Sortie (rendez-vous)', ajustement_inventaire: 'Ajustement d’inventaire',
+  perte: 'Perte', retour: 'Retour',
+};
+export interface MouvementStock {
+  id: number; type: TypeMouvement; quantite: string; cout_unitaire_ht: string; date: string; commentaire: string;
+  article: number; article_nom: string; unite_usage: UniteUsage; achat: number | null; rendez_vous: number | null;
+}
+export interface LigneRecette {
+  id: number; prestation: number; variante: number | null; variante_libelle: string | null; article: number;
+  article_nom: string; unite_usage: UniteUsage; quantite: string;
+}
+export interface SortieStock { article: number; article_nom: string; unite_usage: UniteUsage; quantite: string; }
+export interface CoutDeRevient {
+  total: Montant;
+  detail: {
+    regime: 'franchise_tva' | 'reel'; module_stock_actif: boolean; cout_matieres: Montant;
+    matieres: { article: number; nom: string; quantite: string; unite_usage: UniteUsage; cump_ht: string; cout_ht: Montant;
+                tva_non_recuperable: Montant; cout: Montant; variante: number | null }[];
+    temps: { minutes: number; cout: Montant | null };
+  };
+}

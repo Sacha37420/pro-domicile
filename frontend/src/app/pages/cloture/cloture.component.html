@@ -51,8 +51,30 @@
           }
           @case (1) {
             <h2 class="titre-carte">2. Produits consommés</h2>
-            @if (!ec.sorties_stock.length) {
-              <p class="mute">Aucune sortie de stock proposée. Elles seront pré-remplies d'après les recettes quand le module stock sera en place.</p>
+            @if (!stockActif()) {
+              <p class="mute">Module stock désactivé : aucune sortie de stock.</p>
+            } @else {
+              <p class="mute">Pré-rempli d'après la recette des prestations. Corrigez si besoin ; sans correction, les sorties suivent les prestations définitives.</p>
+              @for (s of sorties(); track s.article; let i = $index) {
+                <div class="ligne-sortie">
+                  <span class="nom">{{ s.article_nom }}</span>
+                  <input [attr.aria-label]="'Quantité consommée : ' + s.article_nom" inputmode="decimal" [ngModel]="s.quantite"
+                         (ngModelChange)="majSortie(i, $event)" [name]="'s' + s.article" />
+                  <span class="mute">{{ s.unite_usage }}</span>
+                  <button class="btn btn-ghost" type="button" (click)="retirerSortie(i)" [attr.aria-label]="'Retirer ' + s.article_nom">✕</button>
+                </div>
+              }
+              @if (!sorties().length) { <p class="mute">Aucun produit consommé.</p> }
+              <div class="ajout">
+                <div class="form-group">
+                  <label for="c-produit">Ajouter un produit consommé</label>
+                  <select id="c-produit" name="produit" [(ngModel)]="ajoutProduit">
+                    <option [ngValue]="null">— choisir —</option>
+                    @for (a of articles(); track a.id) { <option [ngValue]="a.id">{{ a.nom }} ({{ a.unite_usage }})</option> }
+                  </select>
+                </div>
+                <button class="btn btn-secondary" type="button" (click)="ajouterSortie()" [disabled]="!ajoutProduit">Ajouter</button>
+              </div>
             }
           }
           @case (2) {

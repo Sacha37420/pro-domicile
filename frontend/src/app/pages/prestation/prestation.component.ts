@@ -6,13 +6,14 @@ import { ContexteService } from '../../core/contexte.service';
 import { messageErreur } from '../../core/erreurs';
 import { CanalVente, CategoriePrestation, HistoriquePrix, Prestation, PrixCanal, TAUX_TVA, VariantePrestation } from '../../core/modeles';
 import { DateHeurePipe, EurosPipe } from '../../shared/format';
+import { RecetteComponent } from './recette.component';
 
-/** Fiche prestation. Recette (produits consommés) et coût de revient arrivent avec le stock
- *  (lot 9) et la rentabilité (lot 13). */
+/** Fiche prestation, avec sa recette (produits consommés) et son coût de revient (lot 9) ;
+ *  le coût du temps arrive avec la rentabilité (lot 13). */
 @Component({
   selector: 'app-prestation',
   standalone: true,
-  imports: [FormsModule, RouterLink, EurosPipe, DateHeurePipe],
+  imports: [FormsModule, RouterLink, EurosPipe, DateHeurePipe, RecetteComponent],
   templateUrl: './prestation.component.html',
   styleUrl: './prestation.component.scss',
 })

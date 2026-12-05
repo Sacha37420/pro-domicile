@@ -32,3 +32,7 @@ TOURNEE: list = []
 # fn(owner_email, depuis: datetime) -> list[(titre, duree_minutes, debut)] | None (None : aucun agenda relié)
 # (source d'import « historique_agenda » ; le lot agenda s'y inscrit).
 EVENEMENTS_AGENDA: list = []
+
+# ── Stock (lot 9) ──
+# fn(prestation, minutes) -> Decimal | None : coût du temps d'une prestation (le lot charges s'y inscrit).
+COUT_TEMPS: list = []

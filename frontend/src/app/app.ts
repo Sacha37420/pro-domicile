@@ -42,6 +42,8 @@ export class AppComponent implements OnInit {
 
   /** Module factures activé : sinon l'entrée de navigation est masquée (règle des modules inactifs). */
   protected facturesActif = signal(false);
+  /** Module stock (actif par défaut) : sinon ses entrées sont masquées. */
+  protected stockActif = signal(true);
 
   readonly navItems = computed<NavItem[]>(() => [
     { path: '/aujourdhui',  label: "Aujourd'hui", abbr: 'Au' },
@@ -53,6 +55,12 @@ export class AppComponent implements OnInit {
     { path: '/reservations-payees', label: 'Réservations payées', abbr: 'Rv' },
     ...(this.facturesActif() ? [{ path: '/factures', label: 'Factures', abbr: 'Fa' }] : []),
     { path: '/prestations', label: 'Prestations', abbr: 'Pr' },
+    ...(this.stockActif() ? [
+      { path: '/stock/articles', label: 'Articles', abbr: 'Ar' },
+      { path: '/stock/achats', label: 'Achats', abbr: 'Ac' },
+      { path: '/stock/inventaire', label: 'Inventaire', abbr: 'Iv' },
+      { path: '/stock/mouvements', label: 'Mouvements de stock', abbr: 'Ms' },
+    ] : []),
     { path: '/imports',     label: 'Imports et exports', abbr: 'Im' },
     { path: '/reglages',    label: 'Réglages',    abbr: 'Ré' },
     { path: '/demarrage',   label: 'Démarrage',   abbr: 'Dé' },
@@ -65,7 +73,10 @@ export class AppComponent implements OnInit {
       error: () => {},
     });
     this.accueil.rafraichirCompteur();
-    this.profil.lire().subscribe({ next: p => this.facturesActif.set(!!p.module_factures_actif), error: () => {} });
+    this.profil.lire().subscribe({
+      next: p => { this.facturesActif.set(!!p.module_factures_actif); this.stockActif.set(p.modules_actives?.['stock'] !== false); },
+      error: () => {},
+    });
   }
 
   /** Comptable : choisir le professionnel lu (lecture seule), ou revenir à ses propres données. */

@@ -2,7 +2,7 @@ from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
 from .views import MeView
-from .views import agenda, bons, imports, paiements, rdv, socle
+from .views import agenda, bons, imports, paiements, rdv, socle, stock
 
 router = DefaultRouter(trailing_slash=True)
 router.include_root_view = False
@@ -35,6 +35,12 @@ router.register('bons-cadeaux', bons.BonCadeauViewSet)
 router.register('utilisations-bons', bons.UtilisationBonViewSet)
 router.register('attestations-plateforme', bons.AttestationPlateformeViewSet)
 router.register('evenements-webhook', bons.EvenementWebhookViewSet)
+router.register('fournisseurs', stock.FournisseurViewSet)
+router.register('articles', stock.ArticleViewSet)
+router.register('achats', stock.AchatViewSet)
+router.register('lignes-achat', stock.LigneAchatViewSet)
+router.register('mouvements-stock', stock.MouvementStockViewSet)
+router.register('recettes', stock.LigneRecetteViewSet)
 
 urlpatterns = [
     path('me/', MeView.as_view()),
@@ -46,6 +52,9 @@ urlpatterns = [
     path('reservations-payees/', paiements.ReservationsPayeesView.as_view()),
     path('exports/<str:objet>/', imports.ExportView.as_view()),
     path('agenda/synchroniser/', agenda.AgendaSynchroniserView.as_view()),
+    path('inventaires/', stock.InventaireView.as_view()),
+    path('rdv/<int:pk>/sorties-stock-proposees/', stock.SortiesProposeesView.as_view()),
+    path('prestations/<int:pk>/cout-de-revient/', stock.CoutDeRevientView.as_view()),
     path('imports/releve-plateforme/', bons.RelevePlateformeView.as_view()),
     # Seule route publique (décision du lot 8) : appelée par Stripe, signature vérifiée par connexion.
     path('webhooks/stripe/<str:jeton>/', bons.StripeWebhookView.as_view()),

@@ -450,9 +450,9 @@ class SourcesDImportParticulieresRuleTests(StorageSimule, TestCase):
         svc.appliquer(imp, {})
         self.assertEqual(Prestation.objects.get(owner_email=AUTRE).prix_ttc, Decimal('70.00'))
 
-    def test_articles_refuses_avant_le_stock(self):
+    def test_articles_importables_avec_le_stock(self):
         imp = analyse(nouvel_import(objet='articles', contenu='nom;prix\nCrème;12'))
-        self.assertIn('module stock', imp.apercu['erreur'])
+        self.assertFalse(imp.apercu.get('erreur'), imp.apercu)  # lot 9 : le module stock existe
 
 
 class AnnulationDUnImportRuleTests(TestCase):
