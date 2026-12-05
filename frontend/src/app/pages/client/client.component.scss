@@ -1,0 +1,15 @@
+.retour { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; font-size: var(--text-sm); }
+.grille { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); align-items: start; }
+.card { margin-bottom: var(--space-4); }
+fieldset { border: 0; }
+.titre-carte { font-size: var(--text-lg); margin-bottom: var(--space-3); }
+.mute { color: var(--text-mute); font-size: var(--text-sm); margin-top: var(--space-1); }
+.ligne-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 var(--space-3); }
+.ligne-4 { display: grid; grid-template-columns: 1fr 2fr 1fr 1fr; gap: 0 var(--space-3); align-items: end; margin-top: var(--space-4); .pleine { grid-column: 1 / -1; } }
+.case { display: flex; align-items: center; gap: var(--space-2); min-height: 44px; font-size: var(--text-sm); input { width: 20px; height: 20px; } }
+.actions { display: flex; gap: var(--space-2); flex-wrap: wrap; margin-top: var(--space-3); }
+.nowrap { white-space: nowrap; }
+td a { display: inline-flex; align-items: center; min-height: 44px; }
+.bandeau { margin-bottom: var(--space-3); }
+.info-msg { color: var(--success); font-size: var(--text-sm); }
+@media (max-width: 899px) { .grille, .ligne-2, .ligne-4 { grid-template-columns: 1fr; } }

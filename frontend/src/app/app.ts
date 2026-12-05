@@ -1,8 +1,12 @@
-import { Component, ElementRef, HostListener, inject, signal, ViewChild } from '@angular/core';
+import { Component, ElementRef, HostListener, OnInit, inject, signal, ViewChild } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { RouterOutlet, RouterLink, RouterLinkActive } from '@angular/router';
 import { KeycloakService } from './core/keycloak.service';
 import { ThemeService } from './core/theme.service';
+import { ContexteService } from './core/contexte.service';
+import { ProfilService } from './core/profil.service';
+import { AccueilService } from './core/accueil.service';
+import { PartageComptable } from './core/modeles';
 
 interface NavItem {
   label: string;
@@ -20,9 +24,14 @@ const MOBILE_CLOSE_ANIM_MS = 220;
   templateUrl: './app.html',
   styleUrl: './app.scss',
 })
-export class AppComponent {
+export class AppComponent implements OnInit {
   protected kc = inject(KeycloakService);
   protected theme = inject(ThemeService);
+  protected ctx = inject(ContexteService);
+  protected accueil = inject(AccueilService);
+  private profil = inject(ProfilService);
+  /** Professionnels qui m'ont invitée comme comptable (partages actifs). */
+  protected invitations = signal<PartageComptable[]>([]);
 
   collapsed = signal(false);
   mobileOpen = signal(false);
@@ -32,9 +41,28 @@ export class AppComponent {
   protected closeMobileFn = (): void => this.closeMobile();
 
   readonly navItems: NavItem[] = [
-    { path: '/',        label: 'Accueil', abbr: 'Ac', exact: true },
-    { path: '/profile', label: 'Profil',  abbr: 'Pr' },
+    { path: '/aujourdhui',  label: "Aujourd'hui", abbr: 'Au' },
+    { path: '/agenda',      label: 'Agenda',      abbr: 'Ag' },
+    { path: '/clients',     label: 'Clients',     abbr: 'Cl' },
+    { path: '/prestations', label: 'Prestations', abbr: 'Pr' },
+    { path: '/reglages',    label: 'Réglages',    abbr: 'Ré' },
+    { path: '/demarrage',   label: 'Démarrage',   abbr: 'Dé' },
+    ...(this.ctx.estAdmin ? [{ path: '/admin/listes', label: 'Listes communes', abbr: 'Li' }] : []),
   ];
+
+  ngOnInit(): void {
+    this.profil.mesInvitations().subscribe({
+      next: p => this.invitations.set(p.results.filter(x => x.actif && x.email_comptable === this.kc.email.toLowerCase())),
+      error: () => {},
+    });
+    this.accueil.rafraichirCompteur();
+  }
+
+  /** Comptable : choisir le professionnel lu (lecture seule), ou revenir à ses propres données. */
+  lire(email: string): void {
+    this.ctx.lire(email || null);
+    window.location.reload();
+  }
 
   @ViewChild('closeBtn') private closeBtnRef?: ElementRef<HTMLButtonElement>;
   @ViewChild('burgerBtn') private burgerBtnRef?: ElementRef<HTMLButtonElement>;

@@ -1,0 +1,23 @@
+.retour { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; font-size: var(--text-sm); }
+.titre-carte { font-size: var(--text-lg); margin-bottom: var(--space-3); }
+.mute { color: var(--text-mute); font-size: var(--text-sm); }
+.bandeau { margin-bottom: var(--space-3); }
+.etapes { list-style: none; display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--space-2); margin-bottom: var(--space-4);
+  li { display: flex; align-items: center; gap: var(--space-2); min-height: 44px; padding: var(--space-2); border-radius: var(--radius-sm);
+    border: 1px solid var(--border); color: var(--text-mute); font-size: var(--text-sm); font-weight: 600; background: var(--card); }
+  li.active { border-color: var(--accent); color: var(--accent-deep); background: var(--accent-tint); }
+  li.faite { color: var(--success); }
+  .num { width: 28px; height: 28px; border-radius: var(--radius-full); display: flex; align-items: center; justify-content: center;
+    background: var(--bg); flex-shrink: 0; } }
+.ligne { display: flex; gap: var(--space-3); align-items: center; flex-wrap: wrap; padding: var(--space-2) 0; border-bottom: 1px solid var(--border);
+  label { font-size: var(--text-sm); color: var(--text-mute); display: flex; gap: var(--space-2); align-items: center; } }
+.nom-ligne { flex: 1; min-width: 180px; }
+.petit { width: 90px; min-height: 44px; padding: var(--space-1) var(--space-2); border: 1px solid var(--border);
+  border-radius: var(--radius-sm); background: var(--card); color: var(--text); font-family: var(--font-mono); }
+.ajout { display: flex; gap: var(--space-3); align-items: flex-end; flex-wrap: wrap; margin-top: var(--space-4); .form-group { margin-bottom: 0; min-width: 220px; } }
+.infos { display: grid; grid-template-columns: auto 1fr; gap: var(--space-1) var(--space-4); margin: var(--space-3) 0; dt { color: var(--text-mute); } }
+.recap { margin: 0 0 var(--space-3) var(--space-5); }
+.navigation { display: flex; justify-content: flex-end; gap: var(--space-2); margin-top: var(--space-5); }
+@media (max-width: 899px) {
+  .etapes { grid-template-columns: 1fr 1fr; }
+}

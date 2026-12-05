@@ -1,0 +1,164 @@
+<div class="page">
+  <div class="page-header">
+    <div><h1>Réglages</h1><p class="subtitle">Votre activité, vos modules, vos canaux de vente, l'accès de votre comptable.</p></div>
+  </div>
+  @if (erreur()) { <p class="error-msg bandeau" role="alert">{{ erreur() }}</p> }
+  @if (info()) { <p class="info-msg bandeau" role="status">{{ info() }}</p> }
+
+  @if (profil()) {
+    <form (ngSubmit)="enregistrer()">
+      <fieldset [disabled]="ctx.lectureSeule()">
+        <section class="card" aria-labelledby="t-activite">
+          <h2 id="t-activite" class="titre-carte">Activité</h2>
+          <div class="ligne-2">
+            <div class="form-group"><label for="g-rs">Raison sociale</label><input id="g-rs" name="rs" [(ngModel)]="form.raison_sociale" /></div>
+            <div class="form-group"><label for="g-siret">SIRET (14 chiffres)</label><input id="g-siret" name="siret" inputmode="numeric" [(ngModel)]="form.siret" /></div>
+            <div class="form-group"><label for="g-metier">Métier principal</label>
+              <select id="g-metier" name="metier" [(ngModel)]="form.metier_principal">
+                @for (m of metiers(); track m.id) { <option [ngValue]="m.id">{{ m.nom }}</option> }
+              </select></div>
+            <div class="form-group"><label for="g-adr">Adresse de départ des tournées</label><input id="g-adr" name="adr" [(ngModel)]="form.adresse_depart" /></div>
+          </div>
+          <p class="etiquette">Métiers secondaires</p>
+          <div class="cases">
+            @for (m of metiers(); track m.id) {
+              @if (m.id !== form.metier_principal) {
+                <label class="case"><input type="checkbox" [checked]="form.metiers_secondaires?.includes(m.id)" (change)="basculerSecondaire(m.id, $any($event.target).checked)" /> {{ m.nom }}</label>
+              }
+            }
+          </div>
+        </section>
+
+        <section class="card" aria-labelledby="t-fiscal">
+          <h2 id="t-fiscal" class="titre-carte">Fiscalité</h2>
+          <div class="ligne-3">
+            <div class="form-group"><label for="g-regime">Régime</label>
+              <select id="g-regime" name="regime" [(ngModel)]="form.regime_fiscal">
+                <option value="franchise_tva">Franchise en base de TVA</option><option value="reel_simplifie">Réel simplifié</option><option value="reel_normal">Réel normal</option>
+              </select></div>
+            <div class="form-group"><label for="g-exig">Exigibilité de la TVA</label>
+              <select id="g-exig" name="exig" [(ngModel)]="form.exigibilite_tva">
+                <option value="encaissements">Sur les encaissements</option><option value="debits">Sur les débits</option>
+              </select></div>
+            <div class="form-group"><label for="g-perio">Déclaration</label>
+              <select id="g-perio" name="perio" [(ngModel)]="form.periodicite_declaration">
+                <option value="">—</option><option value="mensuelle">Mensuelle</option><option value="trimestrielle">Trimestrielle</option><option value="annuelle">Annuelle</option>
+              </select></div>
+            <div class="form-group"><label for="g-alerte">Alerte seuil de franchise (%)</label><input id="g-alerte" name="alerte" type="number" min="0" max="100" [(ngModel)]="form.alerte_seuil_franchise_pct" /></div>
+            <div class="form-group"><label for="g-cout">Valeur de votre heure (€)</label><input id="g-cout" name="cout" type="number" min="0" step="0.01" [(ngModel)]="form.cout_horaire_temps" /></div>
+            <div class="form-group"><label for="g-prefixe">Préfixe des factures</label><input id="g-prefixe" name="prefixe" [(ngModel)]="form.prefixe_facture" /></div>
+          </div>
+          <label class="case"><input type="checkbox" name="factures" [(ngModel)]="form.module_factures_actif" /> Émettre des factures</label>
+        </section>
+
+        <section class="card" aria-labelledby="t-modules">
+          <h2 id="t-modules" class="titre-carte">Modules</h2>
+          <p class="mute">Un module inactif disparaît des écrans et de « À traiter ».</p>
+          <div class="cases">
+            @for (m of modules; track m.cle) {
+              <label class="case"><input type="checkbox" [name]="'mod-' + m.cle" [(ngModel)]="form.modules_actives![m.cle]" /> {{ m.libelle }}</label>
+            }
+          </div>
+        </section>
+
+        <section class="card" aria-labelledby="t-avances">
+          <h2 id="t-avances" class="titre-carte">Avances et annulations</h2>
+          <div class="ligne-3">
+            <div class="form-group"><label for="g-nature">Nature par défaut</label>
+              <select id="g-nature" name="nature" [(ngModel)]="form.avance_nature_defaut"><option value="arrhes">Arrhes</option><option value="acompte">Acompte</option></select></div>
+            <div class="form-group"><label for="g-mode">Avance par défaut</label>
+              <select id="g-mode" name="mode" [(ngModel)]="form.avance_mode_defaut"><option value="">Aucune</option><option value="montant">Montant</option><option value="pourcentage">Pourcentage</option></select></div>
+            @if (form.avance_mode_defaut) {
+              <div class="form-group"><label for="g-valeur">{{ form.avance_mode_defaut === 'montant' ? 'Montant (€)' : 'Pourcentage (%)' }}</label>
+                <input id="g-valeur" name="valeur" type="number" min="0" step="0.01" [(ngModel)]="form.avance_valeur_defaut" /></div>
+            }
+            <div class="form-group"><label for="g-delai">Délai d'annulation sans frais (h)</label><input id="g-delai" name="delai" type="number" min="0" [(ngModel)]="form.delai_annulation_heures" /></div>
+            <div class="form-group"><label for="g-relance">Relance d'une avance non payée (h avant)</label><input id="g-relance" name="relance" type="number" min="1" [(ngModel)]="form.delai_relance_avance_heures" /></div>
+          </div>
+          <div class="form-group"><label for="g-cond">Conditions de réservation</label><textarea id="g-cond" name="cond" [(ngModel)]="form.conditions_reservation"></textarea></div>
+        </section>
+
+        @if (!ctx.lectureSeule()) {
+          <section class="card" aria-labelledby="t-agenda">
+            <h2 id="t-agenda" class="titre-carte">Agenda</h2>
+            <div class="form-group"><label for="g-foi">Quel agenda fait foi ?</label>
+              <select id="g-foi" name="foi" [(ngModel)]="form.agenda_qui_fait_foi"><option value="app">L'app</option><option value="agenda_externe">Mon agenda externe (Google, Outlook…)</option></select></div>
+          </section>
+          <div class="enregistrer"><button class="btn btn-primary" type="submit">Enregistrer les réglages</button></div>
+        }
+      </fieldset>
+    </form>
+  }
+
+  <section class="card" aria-labelledby="t-canaux">
+    <h2 id="t-canaux" class="titre-carte">Canaux de vente</h2>
+    <table>
+      <thead><tr><th>Nom</th><th>Type</th><th>Commission %</th><th>Commission fixe €</th><th>Versement (j)</th><th></th></tr></thead>
+      <tbody>
+        @for (c of canaux(); track c.id) {
+          <tr>
+            <td><input #n [value]="c.nom" [disabled]="ctx.lectureSeule()" aria-label="Nom" /></td>
+            <td>{{ c.type }}</td>
+            <td><input #pct type="number" min="0" max="100" step="0.01" [value]="c.commission_pourcentage" [disabled]="ctx.lectureSeule()" aria-label="Commission %" /></td>
+            <td><input #fx type="number" min="0" step="0.01" [value]="c.commission_fixe" [disabled]="ctx.lectureSeule()" aria-label="Commission fixe" /></td>
+            <td><input #dl type="number" min="0" [value]="c.delai_versement_jours" [disabled]="ctx.lectureSeule()" aria-label="Délai de versement" /></td>
+            <td class="nowrap">@if (!ctx.lectureSeule()) {
+              <button class="btn btn-ghost" type="button" (click)="modifierCanal(c, n.value, pct.value, fx.value, dl.value)" aria-label="Enregistrer">✓</button>
+              <button class="btn btn-ghost" type="button" (click)="supprimerCanal(c)" aria-label="Supprimer">✕</button> }</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+    @if (!ctx.lectureSeule()) {
+      <form class="ajout" (ngSubmit)="ajouterCanal()">
+        <input name="nom" [(ngModel)]="nouveauCanal.nom" placeholder="Nom du canal" aria-label="Nom du canal" />
+        <select name="type" [(ngModel)]="nouveauCanal.type" aria-label="Type">
+          <option value="direct">Direct</option><option value="agenda_en_ligne">Agenda en ligne</option><option value="plateforme">Plateforme</option>
+        </select>
+        <input name="pct" type="number" min="0" max="100" [(ngModel)]="nouveauCanal.commission_pourcentage" aria-label="Commission %" />
+        <button class="btn btn-secondary" type="submit">Ajouter</button>
+      </form>
+    }
+  </section>
+
+  @if (!ctx.lectureSeule()) {
+    <section class="card" aria-labelledby="t-compta">
+      <h2 id="t-compta" class="titre-carte">Votre comptable</h2>
+      <p class="mute">Elle lit vos données en lecture seule, sans les fiches santé ni vos commentaires.</p>
+      @if (partages().length) {
+        <table>
+          <thead><tr><th>Email</th><th>Invitée le</th><th>Première connexion</th><th>Accès</th><th></th></tr></thead>
+          <tbody>
+            @for (p of partages(); track p.id) {
+              <tr>
+                <td>{{ p.email_comptable }}</td><td>{{ p.invite_le | dateHeure }}</td><td>{{ p.accepte_le ? (p.accepte_le | dateHeure) : '—' }}</td>
+                <td>@if (p.actif) { <span class="badge badge-green">Actif</span> } @else { <span class="badge badge-gray">Suspendu</span> }</td>
+                <td class="nowrap">
+                  <button class="btn btn-ghost" type="button" (click)="activer(p, !p.actif)">{{ p.actif ? 'Suspendre' : 'Réactiver' }}</button>
+                  <button class="btn btn-ghost" type="button" (click)="retirer(p)" aria-label="Retirer">✕</button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      }
+      <form class="ajout" (ngSubmit)="inviter()">
+        <input name="email" type="email" [(ngModel)]="emailComptable" placeholder="email de votre comptable" aria-label="Email de votre comptable" />
+        <button class="btn btn-secondary" type="submit">Inviter</button>
+      </form>
+    </section>
+  }
+
+  <section class="card" aria-labelledby="t-conn">
+    <h2 id="t-conn" class="titre-carte">Connecteurs</h2>
+    <p class="mute">Les connexions (agenda, paiements, plateformes) se branchent ici au fur et à mesure de leur disponibilité.</p>
+    <ul class="connecteurs">
+      @for (c of connecteurs(); track c.id) {
+        <li>
+          <strong>{{ c.nom }}</strong> <span class="mute">{{ c.categorie }}</span>
+          @if (c.statut === 'disponible') { <span class="badge badge-green">Disponible</span> } @else { <span class="badge badge-gray">Bientôt</span> }
+        </li>
+      }
+    </ul>
+  </section>
+</div>

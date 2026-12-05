@@ -144,3 +144,39 @@ revoir**. Ce fichier ne remplace pas `FEUILLE_DE_ROUTE.md` : il en explique les 
 - **« À traiter ».** La liste est calculée par des fournisseurs (`services/a_traiter.py`). Le
   lot 3 fournit « RDV à qualifier » et « RDV passé non clôturé ». La route `/api/a-traiter/` et
   les autres éléments arrivent au lot 5. L'accueil n'en donne que le nombre.
+
+## D10 — Interface du socle : périmètre au lot 4 (2026-12-05)
+
+- **Quoi.** Les tâches du lot 4 citent des services et des composants qui reposent sur des lots
+  plus tardifs : le service `paiements` et les routes paiements/affectations (lot 5), le lien de
+  paiement (lot 14), le barème km (lot 10), les seuils de TVA (lot 12), les recettes et le coût de
+  revient (lots 9 et 13), les connexions et clés (lots 6, 14, 16), la synthèse client et la carte
+  « Paiements rattachés » (lot 5), le formulaire d'annulation détaillé (lot 5) et la soirée
+  déclarée (lot 11). Le lot 4 livre les services typés pour **toutes les routes qui existent**.
+  Chaque lot suivant ajoute ses méthodes à son service et ses composants à la page concernée.
+  En attendant, la page affiche une mention neutre (« apparaîtra avec le module… »), jamais
+  une donnée inventée.
+- **Pourquoi.** Une méthode qui appelle une route inexistante renverrait 404 dans l'interface.
+
+## Choix mineurs du lot 4 (2026-12-05)
+
+- **Assistant de démarrage.** Il compte 4 étapes (métier, prestations, essentiel, connexions).
+  Il est terminé quand `etape_assistant` ≥ 4. Chaque étape enregistre le profil, l'assistant
+  reprend là où on s'était arrêté, et `etape_assistant` ne recule jamais. Tant qu'il n'est pas
+  terminé (ou qu'il n'y a pas de profil), toute page redirige vers `/demarrage`. Le comptable
+  n'y est pas renvoyé.
+- **Comptable.** Le sélecteur « Données lues » de la navigation liste les partages actifs qui me
+  désignent. Choisir un professionnel pose l'en-tête `X-Professionnel` sur chaque appel (D7) et
+  passe toute l'interface en lecture seule : boutons d'écriture masqués, champs désactivés, pas
+  de clôture. L'email choisi est gardé dans le `sessionStorage` de l'onglet (ce n'est pas un
+  secret). L'en-tête est autorisé dans la configuration CORS (`CORS_ALLOW_HEADERS`).
+- **Agenda.** Vue semaine en grille horaire de 7 h à 21 h au-dessus de 900 px, vue jour
+  en dessous. Un clic sur un créneau ouvre la création, pré-remplie à cette heure. Un
+  chevauchement est affiché comme avertissement, sans blocage.
+- **Prix.** Changer le prix d'une prestation ou d'une variante demande si les RDV futurs
+  doivent suivre (OK = oui ; par défaut, non).
+- **Clôture.** L'assistant a 4 étapes : prestations, produits, paiement, récapitulatif. Les
+  étapes « produits » et « paiement » affichent ce que l'API propose (vide tant que les lots 9
+  et 5 ne sont pas livrés). En cas d'erreur, l'assistant revient à l'étape du champ fautif
+  (`lignes` → 1, `sorties_stock` → 2, `paiement`/`bons` → 3) ; sinon il reste à l'étape 4.
+- Les pages d'exemple du gabarit (`home`, `profile`) sont retirées ; `/` mène à `/aujourdhui`.

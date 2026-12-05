@@ -1,0 +1,112 @@
+<div class="page">
+  <div class="page-header">
+    <div>
+      <a routerLink="/clients" class="retour">‹ Clients</a>
+      <h1>{{ client()?.prenom }} {{ client()?.nom }}</h1>
+      @if (client()?.archive) { <span class="badge badge-gray">Archivé</span> }
+    </div>
+  </div>
+  @if (erreur()) { <p class="error-msg bandeau" role="alert">{{ erreur() }}</p> }
+  @if (info()) { <p class="info-msg bandeau" role="status">{{ info() }}</p> }
+
+  @if (client(); as c) {
+    <div class="grille">
+      <section class="card" aria-labelledby="t-client">
+        <h2 id="t-client" class="titre-carte">Client</h2>
+        <form (ngSubmit)="enregistrer()">
+          <fieldset [disabled]="ctx.lectureSeule()">
+            <div class="ligne-2">
+              <div class="form-group"><label for="f-prenom">Prénom</label><input id="f-prenom" name="prenom" [(ngModel)]="form.prenom" /></div>
+              <div class="form-group"><label for="f-nom">Nom</label><input id="f-nom" name="nom" [(ngModel)]="form.nom" /></div>
+              <div class="form-group"><label for="f-tel">Téléphone</label><input id="f-tel" name="telephone" type="tel" [(ngModel)]="form.telephone" /></div>
+              <div class="form-group"><label for="f-email">Email</label><input id="f-email" name="email" type="email" [(ngModel)]="form.email" /></div>
+            </div>
+            <div class="form-group">
+              <label for="f-notes">Notes</label>
+              <textarea id="f-notes" name="notes" [(ngModel)]="form.notes"></textarea>
+              <p class="mute">Pas de données de santé ici : elles vont dans la fiche santé.</p>
+            </div>
+            <div class="form-group"><label for="f-source">Source (comment ce client vous a connue)</label><input id="f-source" name="source" [(ngModel)]="form.source" /></div>
+            <label class="case"><input type="checkbox" name="archive" [(ngModel)]="form.archive" /> Client archivé</label>
+            <p class="mute">Consentement RGPD : {{ c.consentement_rgpd ? (c.consentement_rgpd | dateHeure) : 'non recueilli' }}</p>
+          </fieldset>
+          @if (!ctx.lectureSeule()) {
+            <div class="actions">
+              <button class="btn btn-primary" type="submit">Enregistrer</button>
+              @if (!c.consentement_rgpd) { <button class="btn btn-ghost" type="button" (click)="consentir()">Consentement recueilli</button> }
+              <button class="btn btn-ghost" type="button" (click)="supprimer()">Supprimer</button>
+            </div>
+          }
+        </form>
+      </section>
+
+      <section class="card" aria-labelledby="t-rdv">
+        <h2 id="t-rdv" class="titre-carte">Historique des RDV</h2>
+        @if (!rdvs().length) { <p class="empty-msg">Aucun rendez-vous.</p> }
+        @if (rdvs().length) {
+          <table>
+            <thead><tr><th>Date</th><th>Code</th><th>Statut</th><th>Montant</th></tr></thead>
+            <tbody>
+              @for (r of rdvs(); track r.id) {
+                <tr>
+                  <td><a [routerLink]="['/rdv', r.id]">{{ r.debut | dateHeure }}</a></td>
+                  <td class="mono">{{ r.code_reference }}</td>
+                  <td><span class="badge" [class]="'badge ' + badge[r.statut]">{{ libelle[r.statut] }}</span></td>
+                  <td class="mono">{{ r.montant_attendu_ttc | euros }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        }
+      </section>
+    </div>
+
+    <section class="card" aria-labelledby="t-adresses">
+      <h2 id="t-adresses" class="titre-carte">Adresses</h2>
+      @if (!adresses().length) { <p class="empty-msg">Aucune adresse.</p> }
+      @if (adresses().length) {
+        <table>
+          <thead><tr><th>Libellé</th><th>Adresse</th><th>Code postal</th><th>Ville</th><th>Zone</th><th>Par défaut</th><th></th></tr></thead>
+          <tbody>
+            @for (a of adresses(); track a.id) {
+              <tr>
+                <td>{{ a.libelle }}</td><td>{{ a.adresse }}</td><td>{{ a.code_postal }}</td><td>{{ a.ville }}</td><td>{{ a.zone }}</td>
+                <td>@if (a.par_defaut) { <span class="badge badge-green">Oui</span> }</td>
+                <td class="nowrap">
+                  @if (!ctx.lectureSeule()) {
+                    @if (!a.par_defaut) { <button class="btn btn-ghost" type="button" (click)="parDefaut(a)">Par défaut</button> }
+                    <button class="btn btn-ghost" type="button" (click)="supprimerAdresse(a)" aria-label="Supprimer l'adresse">✕</button>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      }
+      @if (!ctx.lectureSeule()) {
+        <form class="ligne-4" (ngSubmit)="ajouterAdresse()">
+          <div class="form-group"><label for="a-libelle">Libellé</label><input id="a-libelle" name="libelle" [(ngModel)]="nouvelleAdresse.libelle" placeholder="Domicile" /></div>
+          <div class="form-group"><label for="a-adresse">Adresse</label><input id="a-adresse" name="adresse" [(ngModel)]="nouvelleAdresse.adresse" /></div>
+          <div class="form-group"><label for="a-cp">Code postal</label><input id="a-cp" name="code_postal" [(ngModel)]="nouvelleAdresse.code_postal" /></div>
+          <div class="form-group"><label for="a-ville">Ville</label><input id="a-ville" name="ville" [(ngModel)]="nouvelleAdresse.ville" /></div>
+          <div class="form-group pleine"><label for="a-instr">Instructions d'accès (visibles de vous seule)</label><input id="a-instr" name="instructions_acces" [(ngModel)]="nouvelleAdresse.instructions_acces" /></div>
+          <label class="case"><input type="checkbox" name="par_defaut" [(ngModel)]="nouvelleAdresse.par_defaut" /> Adresse par défaut</label>
+          <div><button class="btn btn-secondary" type="submit">Ajouter l'adresse</button></div>
+        </form>
+      }
+    </section>
+
+    @if (santePossible()) {
+      <section class="card" aria-labelledby="t-sante">
+        <h2 id="t-sante" class="titre-carte">Fiche santé</h2>
+        <p class="mute">Visible de vous seule ; jamais partagée avec le comptable ni exportée.</p>
+        <form (ngSubmit)="enregistrerFiche()">
+          <div class="form-group"><label for="s-ci">Contre-indications</label><textarea id="s-ci" name="ci" [(ngModel)]="fiche.contre_indications"></textarea></div>
+          <div class="form-group"><label for="s-all">Allergies</label><textarea id="s-all" name="allergies" [(ngModel)]="fiche.allergies"></textarea></div>
+          <label class="case"><input type="checkbox" name="consentement" [(ngModel)]="fiche.consentement_explicite" /> La cliente a donné son consentement explicite</label>
+          <div class="actions"><button class="btn btn-primary" type="submit">Enregistrer la fiche</button></div>
+        </form>
+      </section>
+    }
+  }
+</div>

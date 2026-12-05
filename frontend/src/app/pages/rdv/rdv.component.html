@@ -1,0 +1,170 @@
+<div class="page">
+  <div class="page-header">
+    <div>
+      <a routerLink="/agenda" class="retour">‹ Agenda</a>
+      @if (rdv(); as r) {
+        <h1>{{ r.client_nom }}</h1>
+        <p class="subtitle">
+          <span class="mono">{{ r.code_reference }}</span> · {{ r.debut | dateHeure }}
+          · <span class="badge" [class]="'badge ' + badge[r.statut]">{{ libelle[r.statut] }}</span>
+        </p>
+      } @else { <h1>Rendez-vous</h1> }
+    </div>
+    <div class="actions">
+      @for (a of actions(); track a.nom) {
+        <button class="btn" [class]="'btn ' + a.style" type="button" (click)="lancer(a)">{{ a.libelle }}</button>
+      }
+      @if (cloturable()) {
+        <a class="btn btn-primary" [routerLink]="['/rdv', rdv()!.id, 'cloture']">Clôturer</a>
+      }
+    </div>
+  </div>
+
+  @if (erreur()) { <p class="error-msg bandeau" role="alert">{{ erreur() }}</p> }
+  @if (info()) { <p class="info-msg bandeau" role="status">{{ info() }}</p> }
+  @for (a of avertissements(); track a.type) {
+    <p class="avertissement" role="status">
+      {{ a.message }}
+      @for (x of a.rdv ?? []; track x.id) { <a [routerLink]="['/rdv', x.id]">{{ x.code_reference }}</a> }
+    </p>
+  }
+
+  @if (rdv(); as r) {
+    <div class="grille">
+      <section class="card" aria-labelledby="t-rdv">
+        <h2 id="t-rdv" class="titre-carte">Rendez-vous</h2>
+        @if (fige()) { <p class="mute">Clôturé : il ne se modifie plus. Rouvrez-le (motif obligatoire) pour corriger.</p> }
+        <form (ngSubmit)="enregistrer()">
+          <div class="form-group">
+            <label for="r-debut">Début</label>
+            <input id="r-debut" name="debut" type="datetime-local" [(ngModel)]="edition.debut" [disabled]="!modifiable()" />
+          </div>
+          <div class="form-group">
+            <label for="r-fin">Fin</label>
+            <input id="r-fin" name="fin" type="datetime-local" [(ngModel)]="edition.fin" [disabled]="!modifiable()" />
+          </div>
+          <div class="ligne-2">
+            <div class="form-group">
+              <label for="r-avance">Avance demandée (€)</label>
+              <input id="r-avance" name="avance" type="number" min="0" step="0.01" [(ngModel)]="edition.avance_demandee" [disabled]="!modifiable()" />
+            </div>
+            <div class="form-group">
+              <label for="r-nature">Nature de l'avance</label>
+              <select id="r-nature" name="nature" [(ngModel)]="edition.nature_avance" [disabled]="!modifiable()">
+                <option value="">—</option><option value="arrhes">Arrhes</option><option value="acompte">Acompte</option>
+              </select>
+            </div>
+          </div>
+          @if (!ctx.lectureSeule()) {
+            <div class="form-group">
+              <label for="r-commentaire">Commentaire (visible de vous seule)</label>
+              <textarea id="r-commentaire" name="commentaire" [(ngModel)]="edition.commentaire" [disabled]="!modifiable()"></textarea>
+            </div>
+          }
+          <dl class="infos">
+            <dt>Adresse</dt><dd>{{ r.adresse_texte || '—' }}</dd>
+            <dt>Canal</dt><dd>{{ r.canal_nom || '—' }}</dd>
+            <dt>Source</dt><dd>{{ r.source }}</dd>
+          </dl>
+          @if (modifiable()) {
+            <div class="actions">
+              <button class="btn btn-primary" type="submit">Enregistrer</button>
+              <button class="btn btn-ghost" type="button" (click)="supprimer()">Supprimer</button>
+            </div>
+          }
+        </form>
+      </section>
+
+      <section class="card" aria-labelledby="t-montants">
+        <h2 id="t-montants" class="titre-carte">Montants</h2>
+        <dl class="infos">
+          <dt>Attendu TTC</dt><dd class="mono">{{ r.montant_attendu_ttc | euros }}</dd>
+          <dt>Avance demandée</dt><dd class="mono">{{ r.avance_demandee | euros }} {{ r.nature_avance }}</dd>
+          <dt>Avance payée</dt><dd class="mono">{{ r.avance_payee | euros }}</dd>
+          <dt>Commission attendue</dt><dd class="mono">{{ r.commission_attendue | euros }}</dd>
+        </dl>
+        <p class="mute">Les paiements rattachés apparaîtront ici avec le module de paiements.</p>
+      </section>
+    </div>
+
+    <section class="card" aria-labelledby="t-lignes">
+      <h2 id="t-lignes" class="titre-carte">Prestations</h2>
+      @if (!r.lignes.length) { <p class="empty-msg">Aucune prestation sur ce rendez-vous.</p> }
+      @if (r.lignes.length) {
+        <table>
+          <thead><tr><th>Prestation</th><th>Quantité</th><th>Prix unitaire TTC</th><th>Remise (€)</th><th>TVA</th><th>Montant</th><th></th></tr></thead>
+          <tbody>
+            @for (l of r.lignes; track l.id) {
+              <tr>
+                <td>{{ l.prestation_nom }}@if (l.variante_libelle) { — {{ l.variante_libelle }} }</td>
+                <td><input #q class="petit" type="number" min="1" [value]="l.quantite" [disabled]="!modifiable()" [attr.aria-label]="'Quantité ' + l.prestation_nom" /></td>
+                <td class="mono">{{ l.prix_unitaire_ttc | euros }}</td>
+                <td><input #rem class="petit" type="number" min="0" step="0.01" [value]="l.remise" [disabled]="!modifiable()" [attr.aria-label]="'Remise ' + l.prestation_nom" /></td>
+                <td>{{ l.taux_tva }} %</td>
+                <td class="mono">{{ l.montant_ttc | euros }}</td>
+                <td class="actions-ligne">
+                  @if (modifiable()) {
+                    <button class="btn btn-ghost" type="button" (click)="modifierLigne(l.id, +q.value, rem.value)">Enregistrer</button>
+                    <button class="btn btn-ghost" type="button" (click)="retirerLigne(l.id)" aria-label="Retirer">✕</button>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      }
+      @if (modifiable()) {
+        <form class="ajout" (ngSubmit)="ajouterLigne()">
+          <div class="form-group">
+            <label for="l-prestation">Ajouter une prestation</label>
+            <select id="l-prestation" name="prestation" [(ngModel)]="nouvelleLigne.prestation" (ngModelChange)="choisirPrestation()">
+              <option [ngValue]="null">— choisir —</option>
+              @for (p of prestations(); track p.id) { <option [ngValue]="p.id">{{ p.nom }} · {{ p.prix_ttc | euros }}</option> }
+            </select>
+          </div>
+          @if (variantes().length) {
+            <div class="form-group">
+              <label for="l-variante">Variante</label>
+              <select id="l-variante" name="variante" [(ngModel)]="nouvelleLigne.variante">
+                <option [ngValue]="null">— aucune —</option>
+                @for (v of variantes(); track v.id) { <option [ngValue]="v.id">{{ v.libelle }} · {{ v.prix_ttc | euros }}</option> }
+              </select>
+            </div>
+          }
+          <div class="form-group">
+            <label for="l-quantite">Quantité</label>
+            <input id="l-quantite" name="quantite" type="number" min="1" [(ngModel)]="nouvelleLigne.quantite" />
+          </div>
+          <button class="btn btn-secondary" type="submit">Ajouter</button>
+        </form>
+      }
+    </section>
+
+    @if (fige() && !ctx.lectureSeule()) {
+      <section class="card" aria-labelledby="t-rouvrir">
+        <h2 id="t-rouvrir" class="titre-carte">Rouvrir le rendez-vous</h2>
+        <form (ngSubmit)="rouvrir()">
+          <div class="form-group">
+            <label for="motif">Motif (obligatoire, gardé dans l'historique)</label>
+            <textarea id="motif" name="motif" [(ngModel)]="motif" required></textarea>
+          </div>
+          <button class="btn btn-secondary" type="submit">Rouvrir</button>
+        </form>
+      </section>
+    }
+
+    @if (reouvertures().length) {
+      <section class="card" aria-labelledby="t-reouv">
+        <h2 id="t-reouv" class="titre-carte">Réouvertures</h2>
+        <table>
+          <thead><tr><th>Date</th><th>Par</th><th>Motif</th></tr></thead>
+          <tbody>
+            @for (t of reouvertures(); track t.id) {
+              <tr><td>{{ t.rouvert_le | dateHeure }}</td><td>{{ t.rouvert_par }}</td><td>{{ t.motif }}</td></tr>
+            }
+          </tbody>
+        </table>
+      </section>
+    }
+  }
+</div>

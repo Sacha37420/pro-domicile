@@ -1,0 +1,83 @@
+<div class="page etroite">
+  <div class="page-header">
+    <div><h1>Bienvenue</h1><p class="subtitle">Quatre étapes pour démarrer. Tout reste modifiable ensuite dans les réglages.</p></div>
+  </div>
+
+  <ol class="etapes" aria-label="Étapes">
+    @for (e of etapes; track e; let i = $index) {
+      <li [class.active]="i === etape()" [class.faite]="i < etape()" [attr.aria-current]="i === etape() ? 'step' : null">
+        <span class="num mono">{{ i + 1 }}</span><span>{{ e }}</span>
+      </li>
+    }
+  </ol>
+  @if (erreur()) { <p class="error-msg bandeau" role="alert">{{ erreur() }}</p> }
+
+  <section class="card">
+    @switch (etape()) {
+      @case (0) {
+        <h2 class="titre-carte">Quel est votre métier ?</h2>
+        <div class="choix">
+          @for (m of metiers(); track m.id) {
+            <label class="tuile" [class.choisie]="form.metier_principal === m.id">
+              <input type="radio" name="metier" [value]="m.id" [(ngModel)]="form.metier_principal" /> {{ m.nom }}
+            </label>
+          }
+        </div>
+        <p class="etiquette">Vous exercez aussi (facultatif)</p>
+        <div class="cases">
+          @for (m of metiers(); track m.id) {
+            @if (m.id !== form.metier_principal) {
+              <label class="case"><input type="checkbox" [checked]="form.metiers_secondaires?.includes(m.id)" (change)="basculerSecondaire(m.id, $any($event.target).checked)" /> {{ m.nom }}</label>
+            }
+          }
+        </div>
+      }
+      @case (1) {
+        <h2 class="titre-carte">Quelles prestations proposez-vous ?</h2>
+        <p class="mute">Décochez celles que vous ne faites pas. Prix et durées se règlent ensuite.</p>
+        @if (!modeles().length) { <p class="empty-msg">Aucun modèle pour vos métiers : vous créerez vos prestations vous-même.</p> }
+        <ul class="modeles">
+          @for (m of modeles(); track m.id) {
+            <li><label class="case">
+              <input type="checkbox" [checked]="coches.has(m.id)" (change)="basculer(m.id, $any($event.target).checked)" />
+              <span>{{ m.nom }} <span class="mute">· {{ m.duree_minutes ?? '?' }} min
+                @if (m.prix_indicatif_min) { · {{ m.prix_indicatif_min | euros }}–{{ m.prix_indicatif_max | euros }} }</span></span>
+            </label></li>
+          }
+        </ul>
+      }
+      @case (2) {
+        <h2 class="titre-carte">L'essentiel</h2>
+        <div class="form-group"><label for="d-rs">Raison sociale (facultatif)</label><input id="d-rs" name="rs" [(ngModel)]="form.raison_sociale" /></div>
+        <div class="form-group"><label for="d-regime">Régime de TVA</label>
+          <select id="d-regime" name="regime" [(ngModel)]="form.regime_fiscal">
+            <option value="franchise_tva">Franchise en base (pas de TVA facturée)</option><option value="reel_simplifie">Réel simplifié</option><option value="reel_normal">Réel normal</option>
+          </select></div>
+        <div class="form-group"><label for="d-adr">D'où partent vos tournées ?</label><input id="d-adr" name="adr" [(ngModel)]="form.adresse_depart" placeholder="Adresse de départ" /></div>
+        <div class="ligne-2">
+          <div class="form-group"><label for="d-mode">Demandez-vous une avance ?</label>
+            <select id="d-mode" name="mode" [(ngModel)]="form.avance_mode_defaut"><option value="">Non</option><option value="montant">Oui, un montant</option><option value="pourcentage">Oui, un pourcentage</option></select></div>
+          @if (form.avance_mode_defaut) {
+            <div class="form-group"><label for="d-val">{{ form.avance_mode_defaut === 'montant' ? 'Montant (€)' : 'Pourcentage (%)' }}</label>
+              <input id="d-val" name="val" type="number" min="0" step="0.01" [(ngModel)]="form.avance_valeur_defaut" /></div>
+            <div class="form-group"><label for="d-nat">Nature</label>
+              <select id="d-nat" name="nat" [(ngModel)]="form.avance_nature_defaut"><option value="arrhes">Arrhes</option><option value="acompte">Acompte</option></select></div>
+          }
+        </div>
+      }
+      @case (3) {
+        <h2 class="titre-carte">Vos connexions</h2>
+        <p class="mute">Agenda, paiements, plateformes : chaque connecteur se branche dans les réglages dès qu'il est disponible, avec son guide pas à pas.</p>
+        <ul class="connecteurs">
+          @for (c of connecteurs(); track c.id) {
+            <li>{{ c.nom }} @if (c.statut === 'disponible') { <span class="badge badge-green">Disponible</span> } @else { <span class="badge badge-gray">Bientôt</span> }</li>
+          }
+        </ul>
+      }
+    }
+    <div class="navigation">
+      @if (etape() > 0) { <button class="btn btn-ghost" type="button" (click)="precedent()">Précédent</button> }
+      <button class="btn btn-primary" type="button" (click)="suivant()" [disabled]="envoi()">{{ etape() === 3 ? 'Terminer' : 'Suivant' }}</button>
+    </div>
+  </section>
+</div>

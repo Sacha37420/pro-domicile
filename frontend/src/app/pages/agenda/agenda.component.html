@@ -1,0 +1,121 @@
+<div class="page page-large">
+  <div class="page-header">
+    <div>
+      <h1>Agenda</h1>
+      <p class="subtitle">Semaine du {{ jours()[0] | jour }} au {{ jours()[6] | jour }}</p>
+    </div>
+    <div class="actions">
+      <button class="btn btn-ghost" type="button" (click)="semaine(-1)" aria-label="Semaine précédente">‹</button>
+      <button class="btn btn-ghost" type="button" (click)="aujourdhui()">Aujourd'hui</button>
+      <button class="btn btn-ghost" type="button" (click)="semaine(1)" aria-label="Semaine suivante">›</button>
+      @if (!ctx.lectureSeule()) {
+        <button class="btn btn-primary" type="button" (click)="ouvrirFormulaire()">Nouveau rendez-vous</button>
+      }
+    </div>
+  </div>
+
+  @if (erreur()) { <p class="error-msg" role="alert">{{ erreur() }}</p> }
+
+  @if (formulaireOuvert()) {
+    <section class="card formulaire" aria-labelledby="t-nouveau">
+      <h2 id="t-nouveau" class="titre-carte">Nouveau rendez-vous</h2>
+      <form (ngSubmit)="creer()" class="grille-form">
+        <div class="form-group">
+          <label for="n-client">Client</label>
+          <select id="n-client" name="client" [(ngModel)]="nouveau.client" required>
+            <option [ngValue]="null">— choisir —</option>
+            @for (c of clients(); track c.id) { <option [ngValue]="c.id">{{ c.prenom }} {{ c.nom }}</option> }
+          </select>
+          @if (!clients().length) { <p class="mute">Aucun client : <a routerLink="/clients">créez-en un</a>.</p> }
+        </div>
+        <div class="form-group">
+          <label for="n-prestation">Prestation</label>
+          <select id="n-prestation" name="prestation" [(ngModel)]="nouveau.prestation" (ngModelChange)="choisirPrestation()">
+            <option [ngValue]="null">— à préciser —</option>
+            @for (p of prestations(); track p.id) { <option [ngValue]="p.id">{{ p.nom }} ({{ p.duree_minutes }} min)</option> }
+          </select>
+        </div>
+        @if (variantes().length) {
+          <div class="form-group">
+            <label for="n-variante">Variante</label>
+            <select id="n-variante" name="variante" [(ngModel)]="nouveau.variante">
+              <option [ngValue]="null">— aucune —</option>
+              @for (v of variantes(); track v.id) { <option [ngValue]="v.id">{{ v.libelle }} ({{ v.duree_minutes }} min)</option> }
+            </select>
+          </div>
+        }
+        <div class="form-group">
+          <label for="n-debut">Début</label>
+          <input id="n-debut" name="debut" type="datetime-local" [(ngModel)]="nouveau.debut" required />
+        </div>
+        <div class="form-group">
+          <label for="n-fin">Fin (facultatif si une prestation est choisie)</label>
+          <input id="n-fin" name="fin" type="datetime-local" [(ngModel)]="nouveau.fin" />
+        </div>
+        <div class="form-group pleine">
+          <label for="n-commentaire">Commentaire (visible de vous seule)</label>
+          <textarea id="n-commentaire" name="commentaire" [(ngModel)]="nouveau.commentaire"></textarea>
+        </div>
+        @if (erreurCreation()) { <p class="error-msg pleine" role="alert">{{ erreurCreation() }}</p> }
+        @for (a of avertissements(); track a.type) {
+          <p class="avertissement pleine" role="status">
+            {{ a.message }}
+            @for (x of a.rdv ?? []; track x.id) { <a [routerLink]="['/rdv', x.id]">{{ x.code_reference }}</a> }
+          </p>
+        }
+        <div class="pleine actions">
+          <button class="btn btn-primary" type="submit" [disabled]="envoi()">Enregistrer</button>
+          <button class="btn btn-ghost" type="button" (click)="formulaireOuvert.set(false)">Fermer</button>
+        </div>
+      </form>
+    </section>
+  }
+
+  <!-- Semaine (≥ 900 px) -->
+  <div class="semaine card" [attr.aria-busy]="chargement()">
+    <div class="colonne-heures" aria-hidden="true">
+      <div class="entete"></div>
+      <div class="corps" [style.height.px]="hauteur">
+        @for (h of heures; track h) { <div class="heure mono">{{ h }}h</div> }
+      </div>
+    </div>
+    @for (j of jours(); track j.getTime()) {
+      <div class="colonne-jour" [class.aujourd-hui]="estAujourdhui(j)">
+        <div class="entete">{{ j | jour }}</div>
+        <div class="corps" [style.height.px]="hauteur">
+          @if (!ctx.lectureSeule()) {
+            @for (h of heures; track h) {
+              <button type="button" class="creneau" [style.top.px]="(h - heures[0]) * 56"
+                      (click)="ouvrirFormulaire(j, h)" [attr.aria-label]="'Créer un rendez-vous à ' + h + ' h'"></button>
+            }
+          }
+          @for (r of rdvsDu(j); track r.id) {
+            <a class="rdv" [routerLink]="['/rdv', r.id]" [style.top.px]="haut(r)" [style.height.px]="taille(r)"
+               [class.attenue]="r.statut === 'annule' || r.statut === 'ignore'">
+              <span class="mono">{{ r.debut | heure }}</span>
+              <strong>{{ r.client_nom }}</strong>
+              <span class="badge" [class]="'badge ' + badge[r.statut]">{{ libelle[r.statut] }}</span>
+            </a>
+          }
+        </div>
+      </div>
+    }
+  </div>
+
+  <!-- Jour (< 900 px) -->
+  <div class="jour-mobile">
+    <div class="actions">
+      <button class="btn btn-ghost" type="button" (click)="jourSuivant(-1)" aria-label="Jour précédent">‹</button>
+      <strong>{{ jourMobile() | jour }}</strong>
+      <button class="btn btn-ghost" type="button" (click)="jourSuivant(1)" aria-label="Jour suivant">›</button>
+    </div>
+    @if (!rdvsDuJourMobile().length) { <p class="empty-msg">Aucun rendez-vous ce jour-là.</p> }
+    @for (r of rdvsDuJourMobile(); track r.id) {
+      <a class="card rdv-ligne" [routerLink]="['/rdv', r.id]">
+        <span class="mono">{{ r.debut | heure }}–{{ r.fin | heure }}</span>
+        <strong>{{ r.client_nom }}</strong>
+        <span class="badge" [class]="'badge ' + badge[r.statut]">{{ libelle[r.statut] }}</span>
+      </a>
+    }
+  </div>
+</div>

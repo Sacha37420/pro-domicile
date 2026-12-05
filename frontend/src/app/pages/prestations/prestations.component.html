@@ -1,0 +1,103 @@
+<div class="page">
+  <div class="page-header">
+    <div><h1>Prestations</h1><p class="subtitle">Ce que vous proposez, avec durée, prix TTC et TVA.</p></div>
+    @if (!ctx.lectureSeule()) {
+      <div class="actions">
+        <button class="btn btn-primary" type="button" (click)="panneau.set(panneau() === 'nouvelle' ? '' : 'nouvelle')">Nouvelle prestation</button>
+        <button class="btn btn-ghost" type="button" (click)="ouvrirModeles()">Ajouter depuis les modèles</button>
+      </div>
+    }
+  </div>
+  @if (erreur()) { <p class="error-msg bandeau" role="alert">{{ erreur() }}</p> }
+  @if (info()) { <p class="info-msg bandeau" role="status">{{ info() }}</p> }
+
+  @if (panneau() === 'nouvelle') {
+    <section class="card bloc" aria-labelledby="t-nouvelle">
+      <h2 id="t-nouvelle" class="titre-carte">Nouvelle prestation</h2>
+      <form class="grille-form" (ngSubmit)="creer()">
+        <div class="form-group pleine"><label for="p-nom">Nom</label><input id="p-nom" name="nom" [(ngModel)]="nouvelle.nom" required /></div>
+        <div class="form-group"><label for="p-duree">Durée (min)</label><input id="p-duree" name="duree" type="number" min="1" [(ngModel)]="nouvelle.duree_minutes" /></div>
+        <div class="form-group"><label for="p-prix">Prix TTC (€)</label><input id="p-prix" name="prix" type="number" min="0" step="0.01" [(ngModel)]="nouvelle.prix_ttc" /></div>
+        <div class="form-group"><label for="p-tva">TVA</label>
+          <select id="p-tva" name="tva" [(ngModel)]="nouvelle.taux_tva">@for (t of taux; track t) { <option [value]="t">{{ t }} %</option> }</select></div>
+        <div class="form-group"><label for="p-cat">Catégorie</label>
+          <select id="p-cat" name="cat" [(ngModel)]="nouvelle.categorie"><option [ngValue]="null">—</option>
+            @for (c of categories(); track c.id) { <option [ngValue]="c.id">{{ c.nom }}</option> }</select></div>
+        <div class="pleine"><button class="btn btn-primary" type="submit">Créer</button></div>
+      </form>
+    </section>
+  }
+
+  @if (panneau() === 'modeles') {
+    <section class="card bloc" aria-labelledby="t-modeles">
+      <h2 id="t-modeles" class="titre-carte">Ajouter depuis les modèles</h2>
+      <p class="mute">Modèles de vos métiers. Cochez ceux que vous proposez : chacun devient votre prestation, modifiable.</p>
+      @if (!modeles().length) { <p class="empty-msg">Aucun modèle pour vos métiers.</p> }
+      <ul class="modeles">
+        @for (m of modeles(); track m.id) {
+          <li><label class="case">
+            <input type="checkbox" (change)="basculer(m.id, $any($event.target).checked)" />
+            <span>{{ m.nom }} <span class="mute">· {{ m.duree_minutes ?? '?' }} min · TVA {{ m.taux_tva }} %
+              @if (m.prix_indicatif_min) { · {{ m.prix_indicatif_min | euros }}–{{ m.prix_indicatif_max | euros }} }</span></span>
+          </label></li>
+        }
+      </ul>
+      <div class="actions">
+        <button class="btn btn-primary" type="button" (click)="copierModeles()">Ajouter la sélection</button>
+        <button class="btn btn-ghost" type="button" (click)="panneau.set('')">Fermer</button>
+      </div>
+    </section>
+  }
+
+  <div class="grille">
+    <section class="card" aria-labelledby="t-liste">
+      <div class="entete-carte">
+        <h2 id="t-liste" class="titre-carte">{{ archivees ? 'Prestations archivées' : 'Prestations' }}</h2>
+        <label class="case"><input type="checkbox" [(ngModel)]="archivees" (ngModelChange)="charger()" /> Archivées</label>
+      </div>
+      @if (!prestations().length) { <p class="empty-msg">Aucune prestation.</p> }
+      @if (prestations().length) {
+        <table>
+          <thead><tr><th>Nom</th><th>Catégorie</th><th>Durée</th><th>Prix TTC</th><th>TVA</th><th>État</th></tr></thead>
+          <tbody>
+            @for (p of prestations(); track p.id) {
+              <tr>
+                <td><a [routerLink]="['/prestations', p.id]">{{ p.nom }}</a>@if (p.nb_variantes) { <span class="mute"> · {{ p.nb_variantes }} variante(s)</span> }</td>
+                <td>{{ p.categorie_nom ?? '—' }}</td>
+                <td>{{ p.duree_minutes }} min</td>
+                <td class="mono">{{ p.prix_ttc | euros }}</td>
+                <td>{{ p.taux_tva }} %</td>
+                <td>
+                  @if (p.archivee) { <span class="badge badge-gray">Archivée</span> }
+                  @else if (p.active) { <span class="badge badge-green">Active</span> }
+                  @else { <span class="badge badge-yellow">Inactive</span> }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      }
+    </section>
+
+    <section class="card" aria-labelledby="t-cat">
+      <h2 id="t-cat" class="titre-carte">Catégories</h2>
+      @if (!categories().length) { <p class="empty-msg">Aucune catégorie.</p> }
+      @for (c of categories(); track c.id) {
+        <div class="categorie">
+          <input #nom [value]="c.nom" [disabled]="ctx.lectureSeule()" [attr.aria-label]="'Nom de la catégorie ' + c.nom" />
+          <input #ordre class="ordre" type="number" [value]="c.ordre" [disabled]="ctx.lectureSeule()" aria-label="Ordre" />
+          @if (!ctx.lectureSeule()) {
+            <button class="btn btn-ghost" type="button" (click)="renommerCategorie(c, nom.value, ordre.value)" aria-label="Enregistrer">✓</button>
+            <button class="btn btn-ghost" type="button" (click)="supprimerCategorie(c)" aria-label="Supprimer">✕</button>
+          }
+        </div>
+      }
+      @if (!ctx.lectureSeule()) {
+        <form class="categorie" (ngSubmit)="ajouterCategorie()">
+          <input name="cat" [(ngModel)]="nouvelleCategorie" placeholder="Nouvelle catégorie" aria-label="Nouvelle catégorie" />
+          <button class="btn btn-secondary" type="submit">Ajouter</button>
+        </form>
+      }
+    </section>
+  </div>
+</div>

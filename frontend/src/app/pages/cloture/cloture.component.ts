@@ -1,0 +1,113 @@
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { RendezVousService, CorpsCloture } from '../../core/rendez-vous.service';
+import { PrestationsService } from '../../core/prestations.service';
+import { AccueilService } from '../../core/accueil.service';
+import { ContexteService } from '../../core/contexte.service';
+import { champsEnErreur, messageErreur } from '../../core/erreurs';
+import { EcranCloture, Prestation } from '../../core/modeles';
+import { EurosPipe } from '../../shared/format';
+
+interface LigneSaisie { id?: number; prestation: number; nom: string; quantite: number; remise: string; prix: string; }
+
+const ETAPES = ['Prestations faites', 'Produits consommés', 'Paiement', 'Récapitulatif'];
+/** Étape à laquelle revenir selon le champ en erreur renvoyé par l'API. */
+const ETAPE_DU_CHAMP: Record<string, number> = { lignes: 0, prestation: 0, variante: 0, remise: 0, quantite: 0,
+  sorties_stock: 1, paiement: 2, bons: 2 };
+
+/** Pipeline « clôturer » : Valider à l'étape 4 → POST /api/rdv/{id}/cloturer/ → RDV clôturé,
+ *  reste à payer, compteur À traiter → retour à Aujourd'hui ; erreur : message lisible et
+ *  l'assistant reste (ou revient) à l'étape fautive. */
+@Component({
+  selector: 'app-cloture',
+  standalone: true,
+  imports: [FormsModule, RouterLink, EurosPipe],
+  templateUrl: './cloture.component.html',
+  styleUrl: './cloture.component.scss',
+})
+export class ClotureComponent implements OnInit {
+  private route = inject(ActivatedRoute);
+  private router = inject(Router);
+  private api = inject(RendezVousService);
+  private prestationsApi = inject(PrestationsService);
+  private accueil = inject(AccueilService);
+  protected ctx = inject(ContexteService);
+
+  protected etapes = ETAPES;
+  protected etape = signal(0);
+  protected ecran = signal<EcranCloture | null>(null);
+  protected lignes = signal<LigneSaisie[]>([]);
+  protected prestations = signal<Prestation[]>([]);
+  protected ajout: number | null = null;
+  protected erreur = signal('');
+  protected envoi = signal(false);
+  protected total = computed(() => this.lignes().reduce(
+    (s, l) => s + Math.max(0, Number(l.prix) * (l.quantite || 0) - Number(l.remise || 0)), 0));
+  protected reste = computed(() => Math.max(0, this.total() - Number(this.ecran()?.avance_payee ?? 0)));
+
+  protected get id(): number { return Number(this.route.snapshot.paramMap.get('id')); }
+
+  ngOnInit(): void {
+    this.api.ecranCloture(this.id).subscribe({
+      next: e => {
+        this.ecran.set(e);
+        this.lignes.set(e.lignes.map(l => ({
+          id: l.id, prestation: l.prestation, quantite: l.quantite, remise: l.remise, prix: l.prix_unitaire_ttc,
+          nom: l.prestation_nom + (l.variante_libelle ? ` — ${l.variante_libelle}` : ''),
+        })));
+      },
+      error: e => this.erreur.set(messageErreur(e)),
+    });
+    this.prestationsApi.lister({ active: true, archivee: false }).subscribe(p => this.prestations.set(p.results));
+  }
+
+  ajouterLigne(): void {
+    const p = this.prestations().find(x => x.id === this.ajout);
+    if (!p) return;
+    this.lignes.update(ls => [...ls, { prestation: p.id, nom: p.nom, quantite: 1, remise: '0', prix: p.prix_ttc }]);
+    this.ajout = null;
+  }
+
+  retirer(i: number): void {
+    this.lignes.update(ls => ls.filter((_, j) => j !== i));
+  }
+
+  maj(i: number, champ: 'quantite' | 'remise', valeur: string): void {
+    this.lignes.update(ls => ls.map((l, j) => j === i ? { ...l, [champ]: champ === 'quantite' ? Number(valeur) : valeur } : l));
+  }
+
+  aller(n: number): void {
+    if (n === 1 && !this.lignes().length) {
+      this.erreur.set('Indiquez au moins une prestation faite.');
+      return;
+    }
+    this.erreur.set('');
+    this.etape.set(n);
+  }
+
+  valider(): void {
+    const corps: CorpsCloture = {
+      lignes: this.lignes().map(l => l.id
+        ? { id: l.id, quantite: l.quantite, remise: l.remise || '0' }
+        : { prestation: l.prestation, quantite: l.quantite, remise: l.remise || '0' }),
+      sorties_stock: this.ecran()?.sorties_stock ?? [],
+      bons: [],
+    };
+    this.envoi.set(true);
+    this.erreur.set('');
+    this.api.cloturer(this.id, corps).subscribe({
+      next: () => {
+        this.envoi.set(false);
+        this.accueil.rafraichirCompteur();
+        this.router.navigate(['/aujourdhui']);
+      },
+      error: e => {
+        this.envoi.set(false);
+        this.erreur.set(messageErreur(e));
+        const etapes = champsEnErreur(e).map(c => ETAPE_DU_CHAMP[c]).filter(n => n !== undefined);
+        if (etapes.length) this.etape.set(Math.min(...etapes));
+      },
+    });
+  }
+}

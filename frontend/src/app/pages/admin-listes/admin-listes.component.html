@@ -1,0 +1,70 @@
+<div class="page">
+  <div class="page-header">
+    <div><h1>Listes communes</h1><p class="subtitle">Partagées par tous les professionnels. Réservé au groupe admins.</p></div>
+  </div>
+  @if (erreur()) { <p class="error-msg bandeau" role="alert">{{ erreur() }}</p> }
+  @if (info()) { <p class="info-msg bandeau" role="status">{{ info() }}</p> }
+
+  <section class="card" aria-labelledby="t-metiers">
+    <h2 id="t-metiers" class="titre-carte">Métiers</h2>
+    <table>
+      <thead><tr><th>Nom</th><th>Slug</th><th>Ordre</th><th>Actif</th><th>Données de santé</th><th></th></tr></thead>
+      <tbody>
+        @for (m of metiers(); track m.id) {
+          <tr>
+            <td><input #nom [value]="m.nom" aria-label="Nom" /></td>
+            <td class="mono">{{ m.slug }}</td>
+            <td><input #ordre type="number" [value]="m.ordre_affichage" aria-label="Ordre" /></td>
+            <td><input #actif type="checkbox" [checked]="m.actif" aria-label="Actif" /></td>
+            <td><input #sante type="checkbox" [checked]="m.donnees_sante_possibles" aria-label="Données de santé possibles" /></td>
+            <td class="nowrap">
+              <button class="btn btn-ghost" type="button" (click)="modifierMetier(m, nom.value, ordre.value, actif.checked, sante.checked)" aria-label="Enregistrer">✓</button>
+              <button class="btn btn-ghost" type="button" (click)="supprimerMetier(m)" aria-label="Supprimer">✕</button>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+    <form class="ajout" (ngSubmit)="creerMetier()">
+      <input name="nom" [(ngModel)]="nouveauMetier.nom" placeholder="Nom" aria-label="Nom du métier" />
+      <input name="slug" [(ngModel)]="nouveauMetier.slug" placeholder="slug-du-metier" aria-label="Slug" />
+      <label class="case"><input type="checkbox" name="sante" [(ngModel)]="nouveauMetier.donnees_sante_possibles" /> Données de santé</label>
+      <button class="btn btn-secondary" type="submit">Ajouter</button>
+    </form>
+  </section>
+
+  <section class="card" aria-labelledby="t-modeles">
+    <div class="entete-carte">
+      <h2 id="t-modeles" class="titre-carte">Prestations modèles</h2>
+      <select [(ngModel)]="filtreMetier" (ngModelChange)="chargerModeles()" aria-label="Métier">
+        <option [ngValue]="null">Tous les métiers</option>
+        @for (m of metiers(); track m.id) { <option [ngValue]="m.id">{{ m.nom }}</option> }
+      </select>
+    </div>
+    <table>
+      <thead><tr><th>Nom</th><th>Métier</th><th>Durée (min)</th><th>TVA</th><th>Prix min</th><th>Prix max</th><th></th></tr></thead>
+      <tbody>
+        @for (m of modeles(); track m.id) {
+          <tr>
+            <td><input #nom [value]="m.nom" aria-label="Nom" /></td>
+            <td>{{ m.metier_nom }}</td>
+            <td><input #duree type="number" min="1" [value]="m.duree_minutes ?? ''" aria-label="Durée" /></td>
+            <td><select #tva [value]="m.taux_tva" aria-label="TVA">@for (t of taux; track t) { <option [value]="t" [selected]="t === m.taux_tva">{{ t }} %</option> }</select></td>
+            <td><input #min type="number" min="0" step="0.01" [value]="m.prix_indicatif_min ?? ''" aria-label="Prix indicatif minimum" /></td>
+            <td><input #max type="number" min="0" step="0.01" [value]="m.prix_indicatif_max ?? ''" aria-label="Prix indicatif maximum" /></td>
+            <td class="nowrap">
+              <button class="btn btn-ghost" type="button" (click)="modifierModele(m, nom.value, duree.value, tva.value, min.value, max.value)" aria-label="Enregistrer">✓</button>
+              <button class="btn btn-ghost" type="button" (click)="supprimerModele(m)" aria-label="Supprimer">✕</button>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+    <form class="ajout" (ngSubmit)="creerModele()">
+      <input name="nom" [(ngModel)]="nouveauModele.nom" placeholder="Nom du modèle" aria-label="Nom du modèle" />
+      <input name="duree" type="number" min="1" [(ngModel)]="nouveauModele.duree_minutes" aria-label="Durée" />
+      <select name="tva" [(ngModel)]="nouveauModele.taux_tva" aria-label="TVA">@for (t of taux; track t) { <option [value]="t">{{ t }} %</option> }</select>
+      <button class="btn btn-secondary" type="submit">Ajouter au métier filtré</button>
+    </form>
+  </section>
+</div>

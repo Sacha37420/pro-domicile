@@ -10,8 +10,25 @@
     >
       <span class="nav-icon">{{ item.abbr }}</span>
       <span class="nav-label">{{ item.label }}</span>
+      @if (item.path === '/aujourdhui' && accueil.aTraiter()) {
+        <span class="nav-compteur" [attr.aria-label]="accueil.aTraiter() + ' à traiter'">{{ accueil.aTraiter() }}</span>
+      }
     </a>
   }
+</ng-template>
+
+
+<ng-template #choixLecture>
+  @if (invitations().length) {
+    <label class="lecture">
+      <span>Données lues</span>
+      <select [value]="ctx.professionnelLu() ?? ''" (change)="lire($any($event.target).value)">
+        <option value="">Mes données</option>
+        @for (p of invitations(); track p.id) { <option [value]="p.owner_email">{{ p.owner_email }} (comptable)</option> }
+      </select>
+    </label>
+  }
+  @if (ctx.lectureSeule()) { <span class="lecture-seule">Lecture seule</span> }
 </ng-template>
 
 <div class="shell" [attr.inert]="mobileOpen() ? '' : null">
@@ -27,6 +44,7 @@
     </nav>
 
     <div class="sidebar-footer">
+      <ng-container *ngTemplateOutlet="choixLecture" />
       <span class="user-badge" [title]="username">{{ username }}</span>
       <div class="sidebar-footer-actions">
         <button
@@ -101,6 +119,7 @@
       <ng-container *ngTemplateOutlet="navList; context: { onNavigate: closeMobileFn }" />
     </nav>
 
+    <ng-container *ngTemplateOutlet="choixLecture" />
     <div class="mobile-panel-footer">
       <span class="user-badge" [title]="username">{{ username }}</span>
       <button class="logout-btn" type="button" (click)="logout()">Déconnexion</button>

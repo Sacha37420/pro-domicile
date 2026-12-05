@@ -159,6 +159,10 @@ if not DEBUG:
 else:
     CORS_ALLOWED_ORIGINS = []
 
+# En-tête du comptable qui choisit le professionnel lu (DECISIONS.md, D7).
+from corsheaders.defaults import default_headers  # noqa: E402
+CORS_ALLOW_HEADERS = (*default_headers, 'x-professionnel')
+
 TEMPLATES = [
     {
         'BACKEND': 'django.template.backends.django.DjangoTemplates',

@@ -1,0 +1,30 @@
+.page-large { max-width: 1400px; }
+.actions { display: flex; gap: var(--space-2); align-items: center; flex-wrap: wrap; }
+.titre-carte { font-size: var(--text-lg); margin-bottom: var(--space-3); }
+.mute { color: var(--text-mute); font-size: var(--text-sm); }
+.formulaire { margin-bottom: var(--space-4); }
+.grille-form { display: grid; grid-template-columns: 1fr 1fr; gap: 0 var(--space-4); .pleine { grid-column: 1 / -1; } }
+.avertissement { background: var(--warning-tint); color: var(--text); padding: var(--space-3); border-radius: var(--radius-sm); a { margin-left: var(--space-2); } }
+
+.semaine { display: grid; grid-template-columns: 48px repeat(7, 1fr); padding: 0; overflow: hidden; }
+.entete { height: 44px; display: flex; align-items: center; justify-content: center; font-size: var(--text-xs);
+  font-weight: 600; color: var(--text-mute); border-bottom: 1px solid var(--border); text-transform: capitalize; text-align: center; }
+.corps { position: relative; }
+.colonne-heures .heure { height: 56px; font-size: var(--text-xs); color: var(--text-mute); text-align: right; padding-right: var(--space-1); }
+.colonne-jour { border-left: 1px solid var(--border); min-width: 0;
+  &.aujourd-hui .entete { color: var(--accent-deep); background: var(--accent-tint); } }
+.creneau { position: absolute; left: 0; right: 0; height: 56px; border: 0; border-top: 1px dashed var(--border);
+  background: transparent; cursor: pointer; &:hover { background: var(--accent-tint); } }
+.rdv { position: absolute; left: 2px; right: 2px; display: flex; flex-direction: column; gap: 2px; overflow: hidden;
+  padding: var(--space-1) var(--space-2); border-radius: var(--radius-sm); background: var(--accent-tint);
+  border-left: 3px solid var(--accent); color: var(--text); text-decoration: none; font-size: var(--text-xs); z-index: 1;
+  &:hover { border-color: var(--accent-deep); }
+  &.attenue { opacity: .55; } }
+.jour-mobile { display: none; flex-direction: column; gap: var(--space-2); }
+.rdv-ligne { display: flex; gap: var(--space-3); align-items: center; min-height: 44px; color: var(--text); text-decoration: none; flex-wrap: wrap; }
+
+@media (max-width: 899px) {
+  .semaine { display: none; }
+  .jour-mobile { display: flex; }
+  .grille-form { grid-template-columns: 1fr; }
+}

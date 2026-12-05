@@ -1,0 +1,124 @@
+<div class="page">
+  <div class="page-header">
+    <div>
+      <a routerLink="/prestations" class="retour">‹ Prestations</a>
+      <h1>{{ prestation()?.nom }}</h1>
+      @if (prestation()?.archivee) { <span class="badge badge-gray">Archivée</span> }
+    </div>
+    @if (!ctx.lectureSeule() && prestation(); as p) {
+      <div class="actions">
+        <button class="btn btn-ghost" type="button" (click)="dupliquer()">Dupliquer</button>
+        <button class="btn btn-ghost" type="button" (click)="archiver(!p.archivee)">{{ p.archivee ? 'Désarchiver' : 'Archiver' }}</button>
+        <button class="btn btn-ghost" type="button" (click)="supprimer()">Supprimer</button>
+      </div>
+    }
+  </div>
+  @if (erreur()) {
+    <p class="error-msg bandeau" role="alert">{{ erreur() }}
+      @if (proposerArchivage()) { <button class="btn btn-secondary" type="button" (click)="archiver(true)">Archiver</button> }
+    </p>
+  }
+  @if (info()) { <p class="info-msg bandeau" role="status">{{ info() }}</p> }
+
+  @if (prestation()) {
+    <div class="grille">
+      <section class="card" aria-labelledby="t-p">
+        <h2 id="t-p" class="titre-carte">Prestation</h2>
+        <form (ngSubmit)="enregistrer()">
+          <fieldset [disabled]="ctx.lectureSeule()">
+            <div class="form-group"><label for="f-nom">Nom</label><input id="f-nom" name="nom" [(ngModel)]="form.nom" /></div>
+            <div class="ligne-3">
+              <div class="form-group"><label for="f-duree">Durée (min)</label><input id="f-duree" name="duree" type="number" min="1" [(ngModel)]="form.duree_minutes" /></div>
+              <div class="form-group"><label for="f-prix">Prix TTC (€)</label><input id="f-prix" name="prix" type="number" min="0" step="0.01" [(ngModel)]="form.prix_ttc" /></div>
+              <div class="form-group"><label for="f-tva">TVA</label>
+                <select id="f-tva" name="tva" [(ngModel)]="form.taux_tva">@for (t of taux; track t) { <option [value]="t">{{ t }} %</option> }</select></div>
+            </div>
+            <div class="ligne-3">
+              <div class="form-group"><label for="f-avmode">Avance propre</label>
+                <select id="f-avmode" name="avmode" [(ngModel)]="form.avance_mode">
+                  <option value="">Celle du profil</option><option value="montant">Montant</option><option value="pourcentage">Pourcentage</option>
+                </select></div>
+              @if (form.avance_mode) {
+                <div class="form-group"><label for="f-avval">{{ form.avance_mode === 'montant' ? 'Montant (€)' : 'Pourcentage (%)' }}</label>
+                  <input id="f-avval" name="avval" type="number" min="0" step="0.01" [(ngModel)]="form.avance_valeur" /></div>
+              }
+              <div class="form-group"><label for="f-cat">Catégorie</label>
+                <select id="f-cat" name="cat" [(ngModel)]="form.categorie"><option [ngValue]="null">—</option>
+                  @for (c of categories(); track c.id) { <option [ngValue]="c.id">{{ c.nom }}</option> }</select></div>
+            </div>
+            <label class="case"><input type="checkbox" name="active" [(ngModel)]="form.active" /> Proposée (active)</label>
+          </fieldset>
+          @if (!ctx.lectureSeule()) { <button class="btn btn-primary" type="submit">Enregistrer</button> }
+        </form>
+      </section>
+
+      <section class="card" aria-labelledby="t-hist">
+        <h2 id="t-hist" class="titre-carte">Historique des prix</h2>
+        @if (!historique().length) { <p class="empty-msg">Aucun changement.</p> }
+        @if (historique().length) {
+          <table>
+            <thead><tr><th>Date d'effet</th><th>Variante</th><th>Prix TTC</th><th>TVA</th><th>Par</th><th>RDV futurs</th></tr></thead>
+            <tbody>
+              @for (h of historique(); track h.id) {
+                <tr><td>{{ h.date_effet | dateHeure }}</td><td>{{ h.variante_libelle ?? '—' }}</td><td class="mono">{{ h.prix_ttc | euros }}</td>
+                  <td>{{ h.taux_tva }} %</td><td>{{ h.modifie_par }}</td><td>{{ h.rdv_futurs_mis_a_jour ? 'mis à jour' : '—' }}</td></tr>
+              }
+            </tbody>
+          </table>
+        }
+      </section>
+    </div>
+
+    <section class="card" aria-labelledby="t-var">
+      <h2 id="t-var" class="titre-carte">Variantes</h2>
+      @if (!variantes().length) { <p class="empty-msg">Aucune variante (« 30 min », « 60 min »…).</p> }
+      @for (v of variantes(); track v.id) {
+        <div class="ligne-edit" [class.attenue]="v.archivee">
+          <input #lib [value]="v.libelle" [disabled]="ctx.lectureSeule()" aria-label="Libellé" />
+          <input #dur type="number" min="1" [value]="v.duree_minutes" [disabled]="ctx.lectureSeule()" aria-label="Durée (min)" />
+          <input #prix type="number" min="0" step="0.01" [value]="v.prix_ttc" [disabled]="ctx.lectureSeule()" aria-label="Prix TTC" />
+          <label class="case"><input #act type="checkbox" [checked]="v.active" [disabled]="ctx.lectureSeule()" /> Active</label>
+          @if (v.archivee) { <span class="badge badge-gray">Archivée</span> }
+          @if (!ctx.lectureSeule()) {
+            <button class="btn btn-ghost" type="button" (click)="modifierVariante(v, lib.value, dur.value, prix.value, act.checked)">Enregistrer</button>
+            <button class="btn btn-ghost" type="button" (click)="archiverVariante(v)">{{ v.archivee ? 'Désarchiver' : 'Archiver' }}</button>
+            <button class="btn btn-ghost" type="button" (click)="supprimerVariante(v)" aria-label="Supprimer">✕</button>
+          }
+        </div>
+      }
+      @if (!ctx.lectureSeule()) {
+        <form class="ligne-edit" (ngSubmit)="ajouterVariante()">
+          <input name="libelle" [(ngModel)]="nouvelleVariante.libelle" placeholder="Libellé" aria-label="Libellé de la variante" />
+          <input name="duree" type="number" min="1" [(ngModel)]="nouvelleVariante.duree_minutes" aria-label="Durée (min)" />
+          <input name="prix" type="number" min="0" step="0.01" [(ngModel)]="nouvelleVariante.prix_ttc" placeholder="Prix TTC" aria-label="Prix TTC" />
+          <button class="btn btn-secondary" type="submit">Ajouter</button>
+        </form>
+      }
+    </section>
+
+    <section class="card" aria-labelledby="t-canaux">
+      <h2 id="t-canaux" class="titre-carte">Prix par canal</h2>
+      <p class="mute">Vide : le prix de la prestation s'applique sur ce canal.</p>
+      @for (pc of prixCanaux(); track pc.id) {
+        <div class="ligne-edit">
+          <span class="nom">{{ nomCanal(pc.canal) }}</span>
+          <input #pp type="number" min="0" step="0.01" [value]="pc.prix_ttc ?? ''" [disabled]="ctx.lectureSeule()" aria-label="Prix TTC sur ce canal" />
+          @if (!ctx.lectureSeule()) {
+            <button class="btn btn-ghost" type="button" (click)="modifierPrixCanal(pc, pp.value)">Enregistrer</button>
+            <button class="btn btn-ghost" type="button" (click)="supprimerPrixCanal(pc)" aria-label="Supprimer">✕</button>
+          }
+        </div>
+      }
+      @if (!ctx.lectureSeule()) {
+        <form class="ligne-edit" (ngSubmit)="ajouterPrixCanal()">
+          <select name="canal" [(ngModel)]="nouveauPrix.canal" aria-label="Canal">
+            <option [ngValue]="null">— canal —</option>
+            @for (c of canaux(); track c.id) { <option [ngValue]="c.id">{{ c.nom }}</option> }
+          </select>
+          <input name="prix" type="number" min="0" step="0.01" [(ngModel)]="nouveauPrix.prix_ttc" placeholder="Prix TTC" aria-label="Prix TTC" />
+          <button class="btn btn-secondary" type="submit">Ajouter</button>
+        </form>
+      }
+    </section>
+  }
+</div>

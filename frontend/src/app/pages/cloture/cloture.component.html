@@ -1,0 +1,91 @@
+<div class="page">
+  <div class="page-header">
+    <div>
+      <a class="retour" [routerLink]="['/rdv', id]">‹ Rendez-vous</a>
+      <h1>Clôturer le rendez-vous</h1>
+      <p class="subtitle">Un seul geste : prestations faites, produits consommés, paiement, avance déduite.</p>
+    </div>
+  </div>
+
+  @if (ctx.lectureSeule()) {
+    <p class="error-msg">Accès en lecture seule : la clôture est réservée au professionnel.</p>
+  } @else {
+    <ol class="etapes" aria-label="Étapes">
+      @for (e of etapes; track e; let i = $index) {
+        <li [class.active]="i === etape()" [class.faite]="i < etape()" [attr.aria-current]="i === etape() ? 'step' : null">
+          <span class="num mono">{{ i + 1 }}</span><span class="nom">{{ e }}</span>
+        </li>
+      }
+    </ol>
+
+    @if (erreur()) { <p class="error-msg bandeau" role="alert">{{ erreur() }}</p> }
+    @if (!ecran() && !erreur()) { <p class="loading-msg">Chargement…</p> }
+
+    @if (ecran(); as ec) {
+      @if (!ec.cloturable) {
+        <p class="error-msg bandeau">Ce rendez-vous ne peut pas être clôturé dans son état actuel ({{ ec.statut }}).</p>
+      }
+      <section class="card">
+        @switch (etape()) {
+          @case (0) {
+            <h2 class="titre-carte">1. Prestations faites</h2>
+            @if (!lignes().length) { <p class="empty-msg">Aucune prestation : ajoutez celles qui ont été faites.</p> }
+            @for (l of lignes(); track $index; let i = $index) {
+              <div class="ligne">
+                <span class="nom-ligne">{{ l.nom }} <span class="mute mono">{{ l.prix | euros }}</span></span>
+                <label>Quantité <input class="petit" type="number" min="1" [value]="l.quantite" (change)="maj(i, 'quantite', $any($event.target).value)" /></label>
+                <label>Remise € <input class="petit" type="number" min="0" step="0.01" [value]="l.remise" (change)="maj(i, 'remise', $any($event.target).value)" /></label>
+                <button class="btn btn-ghost" type="button" (click)="retirer(i)" [attr.aria-label]="'Retirer ' + l.nom">✕</button>
+              </div>
+            }
+            <div class="ajout">
+              <div class="form-group">
+                <label for="c-ajout">Ajouter une prestation faite</label>
+                <select id="c-ajout" name="ajout" [(ngModel)]="ajout">
+                  <option [ngValue]="null">— choisir —</option>
+                  @for (p of prestations(); track p.id) { <option [ngValue]="p.id">{{ p.nom }} · {{ p.prix_ttc | euros }}</option> }
+                </select>
+              </div>
+              <button class="btn btn-secondary" type="button" (click)="ajouterLigne()" [disabled]="!ajout">Ajouter</button>
+            </div>
+          }
+          @case (1) {
+            <h2 class="titre-carte">2. Produits consommés</h2>
+            @if (!ec.sorties_stock.length) {
+              <p class="mute">Aucune sortie de stock proposée. Elles seront pré-remplies d'après les recettes quand le module stock sera en place.</p>
+            }
+          }
+          @case (2) {
+            <h2 class="titre-carte">3. Paiement</h2>
+            <dl class="infos">
+              <dt>Avance déjà payée</dt><dd class="mono">{{ ec.avance_payee | euros }}</dd>
+              <dt>Reste à payer</dt><dd class="mono">{{ reste() | euros }}</dd>
+            </dl>
+            @if (!ec.paiements_candidats.length) {
+              <p class="mute">Aucun paiement à rattacher pour l'instant. La saisie du paiement s'ajoutera avec le module de paiements ; le reste à payer restera visible.</p>
+            }
+          }
+          @case (3) {
+            <h2 class="titre-carte">4. Récapitulatif</h2>
+            <ul class="recap">
+              @for (l of lignes(); track $index) { <li>{{ l.quantite }} × {{ l.nom }}@if (+l.remise) { (remise {{ l.remise | euros }}) }</li> }
+            </ul>
+            <dl class="infos">
+              <dt>Total TTC</dt><dd class="mono">{{ total() | euros }}</dd>
+              <dt>Avance payée déduite</dt><dd class="mono">{{ ec.avance_payee | euros }}</dd>
+              <dt>Reste à payer</dt><dd class="mono">{{ reste() | euros }}</dd>
+            </dl>
+          }
+        }
+        <div class="navigation">
+          @if (etape() > 0) { <button class="btn btn-ghost" type="button" (click)="aller(etape() - 1)">Précédent</button> }
+          @if (etape() < 3) {
+            <button class="btn btn-primary" type="button" (click)="aller(etape() + 1)">Suivant</button>
+          } @else {
+            <button class="btn btn-primary" type="button" (click)="valider()" [disabled]="envoi() || !ec.cloturable">Valider la clôture</button>
+          }
+        </div>
+      </section>
+    }
+  }
+</div>

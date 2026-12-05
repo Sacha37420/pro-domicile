@@ -1,0 +1,27 @@
+.etroite { max-width: 820px; }
+.titre-carte { font-size: var(--text-lg); margin-bottom: var(--space-3); }
+.mute { color: var(--text-mute); font-size: var(--text-sm); }
+.etiquette { font-size: var(--text-sm); font-weight: 600; color: var(--text-mute); margin: var(--space-4) 0 var(--space-2); }
+.bandeau { margin-bottom: var(--space-3); }
+.etapes { list-style: none; display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--space-2); margin-bottom: var(--space-4);
+  li { display: flex; align-items: center; gap: var(--space-2); min-height: 44px; padding: var(--space-2); border-radius: var(--radius-sm);
+    border: 1px solid var(--border); color: var(--text-mute); font-size: var(--text-sm); font-weight: 600; background: var(--card); }
+  li.active { border-color: var(--accent); color: var(--accent-deep); background: var(--accent-tint); }
+  li.faite { color: var(--success); }
+  .num { width: 28px; height: 28px; border-radius: var(--radius-full); display: flex; align-items: center; justify-content: center; background: var(--bg); flex-shrink: 0; } }
+.choix { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: var(--space-2); }
+.tuile { display: flex; align-items: center; gap: var(--space-2); min-height: 56px; padding: var(--space-3); border: 1px solid var(--border);
+  border-radius: var(--radius-sm); cursor: pointer; font-weight: 600;
+  &.choisie { border-color: var(--accent); background: var(--accent-tint); color: var(--accent-deep); } }
+.cases { display: flex; flex-wrap: wrap; gap: 0 var(--space-4); }
+.case { display: flex; align-items: center; gap: var(--space-2); min-height: 44px; font-size: var(--text-sm); input { width: 20px; height: 20px; flex-shrink: 0; } }
+.modeles { list-style: none; columns: 2; }
+.ligne-2 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 var(--space-3); }
+.connecteurs { list-style: none; display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-1) var(--space-4);
+  li { display: flex; gap: var(--space-2); align-items: center; min-height: 44px; } }
+.navigation { display: flex; justify-content: flex-end; gap: var(--space-2); margin-top: var(--space-5); }
+@media (max-width: 899px) {
+  .etapes { grid-template-columns: 1fr 1fr; }
+  .modeles { columns: 1; }
+  .ligne-2, .connecteurs { grid-template-columns: 1fr; }
+}
