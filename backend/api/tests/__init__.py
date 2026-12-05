@@ -13,3 +13,7 @@ from .test_acces_rdv import *  # noqa: F401,F403
 from .test_etats_rdv import *  # noqa: F401,F403
 from .test_api_rdv import *  # noqa: F401,F403
 from .test_regles_rdv import *  # noqa: F401,F403
+from .test_modeles_paiements import *  # noqa: F401,F403
+from .test_acces_paiements import *  # noqa: F401,F403
+from .test_api_paiements import *  # noqa: F401,F403
+from .test_regles_paiements import *  # noqa: F401,F403

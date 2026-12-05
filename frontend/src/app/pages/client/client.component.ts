@@ -7,7 +7,7 @@ import { RendezVousService } from '../../core/rendez-vous.service';
 import { ProfilService } from '../../core/profil.service';
 import { ContexteService } from '../../core/contexte.service';
 import { messageErreur } from '../../core/erreurs';
-import { AdresseClient, BADGE_STATUT, Client, FicheSante, LIBELLES_STATUT, RendezVous } from '../../core/modeles';
+import { AdresseClient, BADGE_STATUT, Client, FicheSante, LIBELLES_STATUT, RendezVous, SyntheseClient } from '../../core/modeles';
 import { DateHeurePipe, EurosPipe } from '../../shared/format';
 
 @Component({
@@ -28,6 +28,7 @@ export class ClientComponent implements OnInit {
   protected client = signal<Client | null>(null);
   protected adresses = signal<AdresseClient[]>([]);
   protected rdvs = signal<RendezVous[]>([]);
+  protected synthese = signal<SyntheseClient | null>(null);
   protected santePossible = signal(false);
   protected fiche: FicheSante = { contre_indications: '', allergies: '', consentement_explicite: false };
   protected erreur = signal('');
@@ -45,6 +46,7 @@ export class ClientComponent implements OnInit {
       error: e => this.erreur.set(messageErreur(e)),
     });
     this.chargerAdresses();
+    this.api.synthese(this.id).subscribe({ next: s => this.synthese.set(s), error: () => {} });
     this.rdvApi.lister({ client: this.id, taille: 100 }).subscribe({ next: p => this.rdvs.set(p.results), error: () => {} });
     if (!this.ctx.lectureSeule()) {
       // La fiche santé n'existe que si un métier du profil la prévoit ; le comptable n'y a jamais accès.

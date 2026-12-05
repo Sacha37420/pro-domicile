@@ -9,3 +9,4 @@ from .imports import CorrespondanceMemorisee, Import  # noqa: F401
 from .aide import ArticleAide, TypeConnecteur  # noqa: F401
 from .taches import TacheFond  # noqa: F401
 from .rdv import LigneRdv, RendezVous, ReouvertureRdv  # noqa: F401
+from .paiements import Affectation, Annulation, Facture, Paiement, PaiementImmuable, SequenceFacture  # noqa: F401

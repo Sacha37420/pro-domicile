@@ -70,6 +70,7 @@ export interface RendezVous {
   avance_demandee: Montant; nature_avance: string; commentaire?: string; client: number; client_nom: string;
   adresse: number | null; adresse_texte: string; canal: number | null; canal_nom: string | null; lignes: LigneRdv[];
   montant_attendu_ttc: Montant; avance_payee: Montant; commission_attendue: Montant; avertissements?: Avertissement[];
+  annulation?: { id: number; initiative: string; issue_avance: string; montant_concerne: Montant; nouveau_rdv: number | null } | null;
 }
 export interface ReouvertureRdv { id: number; motif: string; rouvert_le: string; rouvert_par: string; }
 export interface EcranCloture {
@@ -95,3 +96,71 @@ export const BADGE_STATUT: Record<StatutRdv, string> = {
   cloture: 'badge-gray', annule: 'badge-red', non_honore: 'badge-red', ignore: 'badge-gray',
 };
 export const TAUX_TVA: TauxTva[] = ['20', '10', '5.5', '0'];
+
+// ── Lot 5 : paiements, affectations, annulations, factures, À traiter ──
+export interface Affectation {
+  id: number; paiement: number; rendez_vous: number; montant_affecte: Montant; frais_affectes: Montant; methode: string;
+  raison: string; score: string | null; validee: boolean; validee_le: string | null; rejetee_le: string | null;
+  rdv_code: string; rdv_debut: string; rdv_client: string; paiement_montant: Montant; paiement_date: string;
+  paiement_payeur: string;
+}
+export interface Paiement {
+  id: number; source: string; identifiant_externe: string; nature: string; statut: string; montant_brut: Montant;
+  frais_prestataire: Montant; net: Montant; devise: string; date_encaissement: string; libelle: string;
+  payeur_nom: string; payeur_email: string; moyen: string; empreinte_chainage: string; canal: number | null;
+  corrige: number | null; affectations: Affectation[]; montant_affecte: Montant; reste_a_affecter: Montant;
+}
+export interface CandidatRapprochement {
+  rendez_vous: number; code_reference: string; debut: string; statut: StatutRdv; client: string; score: string;
+  raisons: string[]; montant_attendu_ttc: Montant; avance_demandee: Montant;
+}
+export interface Rapprochement { count: number; paiements: Paiement[]; candidats: Record<string, CandidatRapprochement[]>; }
+export interface VerificationChaine { intacte: boolean; rupture_apres: number | null; paiement_en_cause?: number; }
+export interface ElementATraiter { type: string; gravite: 'urgent' | 'attention' | 'info'; texte: string; lien: string; aide?: string; }
+export interface Annulation {
+  id: number; rendez_vous: number; rdv_code: string; date: string; initiative: string; issue_avance: string;
+  montant_concerne: Montant; motif: string; nouveau_rdv: number | null;
+}
+export interface AnnulationProposee {
+  issue_proposee: string; montant: Montant; dans_delai_sans_frais: boolean; nature_avance: string; delai_heures: number;
+}
+export interface Reservation {
+  rdv: number; code_reference: string; debut: string; client: string; avance_demandee: Montant; avance_payee: Montant;
+  nature_avance: string; etat: string; annulation: { id: number; issue_avance: string; montant_concerne: Montant } | null;
+}
+export interface Facture {
+  id: number; numero: string | null; type: 'facture' | 'avoir'; date: string;
+  totaux_par_taux: Record<string, { ht: Montant; tva: Montant; ttc: Montant }>; total_ttc: Montant;
+  mentions: Record<string, unknown>; pdf: string; statut: 'brouillon' | 'emise' | 'envoyee' | 'payee'; client: number;
+  client_nom: string; rendez_vous: number | null; rdv_code: string | null; facture_origine: number | null;
+}
+export interface SyntheseClient {
+  ca: Montant; marge: Montant; impayes: Montant; detail_marge: string;
+  rdv: { total: number; par_statut: Record<string, number>;
+    derniers: { id: number; debut: string; statut: StatutRdv; code_reference: string; montant_attendu_ttc: Montant }[] };
+}
+export const MOYENS_MANUELS: { valeur: string; libelle: string }[] = [
+  { valeur: 'especes', libelle: 'Espèces' }, { valeur: 'cheque', libelle: 'Chèque' },
+  { valeur: 'virement', libelle: 'Virement' }, { valeur: 'lydia', libelle: 'Lydia / Sumeria' },
+  { valeur: 'paypal', libelle: 'PayPal' }, { valeur: 'autre', libelle: 'Autre' },
+];
+export const LIBELLES_MOYEN: Record<string, string> = {
+  carte_en_ligne: 'Carte en ligne', terminal: 'Terminal', especes: 'Espèces', cheque: 'Chèque', virement: 'Virement',
+  lydia: 'Lydia / Sumeria', paypal: 'PayPal', autre: 'Autre',
+};
+export const LIBELLES_NATURE: Record<string, string> = {
+  arrhes: 'Arrhes', acompte: 'Acompte', solde: 'Solde', vente_bon_cadeau: 'Vente de bon cadeau',
+  utilisation_bon_cadeau: 'Utilisation de bon cadeau', versement_plateforme: 'Versement de plateforme',
+  remboursement: 'Remboursement', pourboire: 'Pourboire', autre: 'Autre',
+};
+export const LIBELLES_ISSUE: Record<string, string> = {
+  remboursee: 'Remboursée', conservee: 'Conservée', reportee: 'Reportée', restituee_au_double: 'Restituée au double',
+};
+export const LIBELLES_ETAT_AVANCE: Record<string, string> = {
+  a_recevoir: 'À recevoir', recues: 'Reçues', conservees: 'Conservées', remboursees: 'Remboursées',
+  reportees: 'Reportées', restituees_au_double: 'Restituées au double',
+};
+export const LIBELLES_STATUT_FACTURE: Record<string, string> = {
+  brouillon: 'Brouillon', emise: 'Émise', envoyee: 'Envoyée', payee: 'Payée',
+};
+export const BADGE_GRAVITE: Record<string, string> = { urgent: 'badge-red', attention: 'badge-yellow', info: 'badge-blue' };

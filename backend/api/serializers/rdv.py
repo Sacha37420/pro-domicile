@@ -77,16 +77,24 @@ class RendezVousSerializer(ProSerializer):
     montant_attendu_ttc = serializers.SerializerMethodField()
     avance_payee = serializers.SerializerMethodField()
     commission_attendue = serializers.SerializerMethodField()
+    annulation = serializers.SerializerMethodField()
 
     class Meta:
         model = RendezVous
         fields = ['id', 'code_reference', 'debut', 'fin', 'statut', 'source', 'identifiant_externe',
                   'agenda_externe', 'avance_demandee', 'nature_avance', 'commentaire', 'synchronise_le',
                   'modifie_dans_app_le', 'client', 'client_nom', 'adresse', 'adresse_texte', 'canal', 'canal_nom',
-                  'lignes', 'prestations', 'montant_attendu_ttc', 'avance_payee', 'commission_attendue']
+                  'lignes', 'prestations', 'montant_attendu_ttc', 'avance_payee', 'commission_attendue', 'annulation']
         read_only_fields = ['code_reference', 'statut', 'source', 'identifiant_externe', 'agenda_externe',
                             'synchronise_le', 'modifie_dans_app_le']
         extra_kwargs = {'avance_demandee': {'required': False}}
+
+    def get_annulation(self, obj):
+        a = getattr(obj, 'annulation', None) if obj.statut == 'annule' else None
+        if a is None:
+            return None
+        return {'id': a.pk, 'initiative': a.initiative, 'issue_avance': a.issue_avance,
+                'montant_concerne': str(a.montant_concerne), 'nouveau_rdv': a.nouveau_rdv_id}
 
     def get_client_nom(self, obj):
         return str(obj.client)

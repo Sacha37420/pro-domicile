@@ -10,4 +10,7 @@ class ApiConfig(AppConfig):
         from . import taches
         taches.charger()
         # Les services s'inscrivent aux points d'extension (services/crochets.py) à l'import.
+        # L'ordre compte : à la clôture, le paiement est rattaché avant que la facture soit émise.
         from .services import rdv  # noqa: F401
+        from .services import paiements  # noqa: F401
+        from .services import factures  # noqa: F401

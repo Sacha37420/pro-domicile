@@ -31,6 +31,10 @@ export class Api {
   get<T>(chemin: string, params?: Params, sansContexte = false): Observable<T> {
     return this.http.get<T>(this.url(chemin), this.options(params, sansContexte));
   }
+  /** Fichier (PDF…) servi par l'API : le jeton part en en-tête par l'intercepteur, jamais dans l'URL. */
+  blob(chemin: string): Observable<Blob> {
+    return this.http.get(this.url(chemin), { ...this.options(), responseType: 'blob' });
+  }
   post<T>(chemin: string, corps: unknown = {}): Observable<T> {
     return this.http.post<T>(this.url(chemin), corps, this.options());
   }

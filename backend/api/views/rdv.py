@@ -139,7 +139,25 @@ class RendezVousViewSet(ProViewSet):
 
     @action(detail=True, methods=['post'])
     def annuler(self, request, pk=None):
-        return self._action(request, 'annuler')
+        exiger_proprietaire(request)
+        corps = dict(request.data.items()) if hasattr(request.data, 'items') else {}
+        rdv = svc.transition(self.get_object(), 'annuler', self.acces(), corps)
+        reponse = self._rendu(rdv)
+        if corps.get('_annulation'):
+            from ..models import Annulation
+            from ..serializers.paiements import AnnulationSerializer
+            reponse.data['annulation'] = AnnulationSerializer(Annulation.objects.get(pk=corps['_annulation']),
+                                                              context=self.get_serializer_context()).data
+            reponse.data['issue_proposee'] = corps.get('_issue_proposee')
+        return reponse
+
+    @action(detail=True, methods=['get'], url_path='annulation-proposee')
+    def annulation_proposee(self, request, pk=None):
+        from ..services.paiements import proposer_annulation
+        initiative = request.query_params.get('initiative')
+        if initiative not in ('client', 'pro'):
+            raise ValidationError({'initiative': 'Initiative attendue : client ou pro.'})
+        return Response(proposer_annulation(self.get_object(), initiative))
 
     @action(detail=True, methods=['post'], url_path='non-honore')
     def non_honore(self, request, pk=None):

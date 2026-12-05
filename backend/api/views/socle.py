@@ -138,6 +138,11 @@ class ClientViewSet(ProViewSet):
             qs = qs.filter(archive=archive)
         return qs
 
+    @action(detail=True, methods=['get'])
+    def synthese(self, request, pk=None):
+        from ..services.paiements import synthese_client
+        return Response(synthese_client(self.get_object()))
+
     @action(detail=True, methods=['get', 'post'], url_path='adresses')
     def adresses(self, request, pk=None):
         client = self.get_object()

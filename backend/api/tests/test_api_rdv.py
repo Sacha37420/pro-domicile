@@ -162,6 +162,30 @@ class RendezVousApiTests(ApiTestCase):
         rep = self.verifier_route('GET', f'/api/rdv/{self.nouveau().pk}/lignes/', attendu=200)
         self.assertEqual(len(rep.data), 1)
 
+    # ── Lot 5 : annulation et avances ──
+    def test_annuler_avec_issue(self):
+        r = self.nouveau()
+        rep = self.verifier_route('POST', f'/api/rdv/{r.pk}/annuler/', {'initiative': 'pro', 'motif': 'Malade'},
+                                  attendu=200)
+        self.assertEqual(rep.data['statut'], 'annule')
+        self.assertEqual(rep.data['annulation']['initiative'], 'pro')
+        self.assertEqual(rep.data['issue_proposee'], 'remboursee')  # aucune avance payée
+
+    def test_annulation_proposee(self):
+        r = self.nouveau()
+        rep = self.verifier_route('GET', f'/api/rdv/{r.pk}/annulation-proposee/?initiative=client', attendu=200)
+        for cle in ('issue_proposee', 'montant', 'dans_delai_sans_frais', 'nature_avance'):
+            self.assertIn(cle, rep.data)
+        self.assertEqual(self.pro().get(f'/api/rdv/{r.pk}/annulation-proposee/').status_code, 400)
+        r.refresh_from_db()
+        self.assertEqual(r.statut, 'prevu')  # rien n'est écrit
+
+    def test_reservations_payees(self):
+        r = f.rdv(cl=self.cl, avance_demandee=Decimal('20.00'))
+        rep = self.verifier_route('GET', '/api/reservations-payees/', attendu=200)
+        self.assertEqual([x['rdv'] for x in rep.data['results']], [r.pk])
+        self.assertEqual(rep.data['results'][0]['etat'], 'a_recevoir')
+
 
 class AccueilApiTests(ApiTestCase):
     def test_aujourdhui(self):
@@ -189,3 +213,17 @@ class AccueilApiTests(ApiTestCase):
 
     def test_le_comptable_lit_l_accueil_du_professionnel(self):
         self.assertEqual(self.comptable().get('/api/aujourdhui/').status_code, 200)
+
+    # ── Lot 5 : liste « À traiter » ──
+    def test_a_traiter(self):
+        f.rdv(statut='a_qualifier')
+        f.paiement()
+        rep = self.verifier_route('GET', '/api/a-traiter/', attendu=200)
+        types = {e['type'] for e in rep.data['elements']}
+        self.assertEqual(rep.data['total'], len(rep.data['elements']))
+        self.assertTrue({'rdv_a_qualifier', 'paiement_non_affecte'} <= types)
+        for e in rep.data['elements']:
+            for cle in ('type', 'gravite', 'texte', 'lien'):
+                self.assertIn(cle, e)
+        filtre = self.pro().get('/api/a-traiter/?type=paiement_non_affecte').data
+        self.assertEqual({e['type'] for e in filtre['elements']}, {'paiement_non_affecte'})

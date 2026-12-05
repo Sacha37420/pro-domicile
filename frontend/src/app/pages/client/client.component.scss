@@ -13,3 +13,8 @@ td a { display: inline-flex; align-items: center; min-height: 44px; }
 .bandeau { margin-bottom: var(--space-3); }
 .info-msg { color: var(--success); font-size: var(--text-sm); }
 @media (max-width: 899px) { .grille, .ligne-2, .ligne-4 { grid-template-columns: 1fr; } }
+.synthese { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--space-3); margin: 0 0 var(--space-2);
+  dt { color: var(--text-mute); font-size: var(--text-sm); } dd { font-size: var(--text-lg); font-weight: 600; margin: 0; }
+  .alerte { color: var(--danger); } }
+.petit-texte { font-size: var(--text-sm); margin-bottom: var(--space-3); }
+@media (max-width: 899px) { .synthese { grid-template-columns: 1fr 1fr; } }

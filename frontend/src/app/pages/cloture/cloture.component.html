@@ -61,8 +61,32 @@
               <dt>Avance déjà payée</dt><dd class="mono">{{ ec.avance_payee | euros }}</dd>
               <dt>Reste à payer</dt><dd class="mono">{{ reste() | euros }}</dd>
             </dl>
-            @if (!ec.paiements_candidats.length) {
-              <p class="mute">Aucun paiement à rattacher pour l'instant. La saisie du paiement s'ajoutera avec le module de paiements ; le reste à payer restera visible.</p>
+            <fieldset class="choix">
+              <legend>Paiement reçu pour ce rendez-vous</legend>
+              <label class="option"><input type="radio" name="mode-paiement" value="aucun" [(ngModel)]="modePaiement" /> Pas de paiement maintenant (le reste à payer restera visible)</label>
+              <label class="option"><input type="radio" name="mode-paiement" value="saisir" [(ngModel)]="modePaiement" /> Saisir le paiement reçu (espèces, chèque…)</label>
+              @if (candidats().length) {
+                <label class="option"><input type="radio" name="mode-paiement" value="rattacher" [(ngModel)]="modePaiement" /> Rattacher un paiement déjà reçu</label>
+              }
+            </fieldset>
+            @if (modePaiement === 'saisir') {
+              <div class="grille-paiement">
+                <div class="form-group"><label for="c-moyen">Moyen</label>
+                  <select id="c-moyen" name="c-moyen" [(ngModel)]="paiement.moyen">
+                    @for (m of moyens; track m.valeur) { <option [value]="m.valeur">{{ m.libelle }}</option> }
+                  </select></div>
+                <div class="form-group"><label for="c-montant">Montant (€)</label>
+                  <input id="c-montant" name="c-montant" inputmode="decimal" [(ngModel)]="paiement.montant" [placeholder]="reste().toFixed(2)" /></div>
+              </div>
+            }
+            @if (modePaiement === 'rattacher') {
+              <div class="form-group"><label for="c-candidat">Paiement</label>
+                <select id="c-candidat" name="c-candidat" [(ngModel)]="paiement.candidat">
+                  <option [ngValue]="null">Choisir…</option>
+                  @for (c of candidats(); track c.id) {
+                    <option [ngValue]="c.id">{{ c.montant_brut | euros }} — {{ c.payeur_nom || c.moyen }} {{ c.libelle }} (reste {{ c.reste_a_affecter | euros }})</option>
+                  }
+                </select></div>
             }
           }
           @case (3) {
@@ -73,8 +97,12 @@
             <dl class="infos">
               <dt>Total TTC</dt><dd class="mono">{{ total() | euros }}</dd>
               <dt>Avance payée déduite</dt><dd class="mono">{{ ec.avance_payee | euros }}</dd>
-              <dt>Reste à payer</dt><dd class="mono">{{ reste() | euros }}</dd>
+              <dt>Payé à la clôture</dt><dd class="mono">{{ payeMaintenant() | euros }}</dd>
+              <dt>Reste à payer</dt><dd class="mono">{{ Math.max(0, reste() - payeMaintenant()) | euros }}</dd>
             </dl>
+            @if (facturesActif()) {
+              <label class="option"><input type="checkbox" name="facturer" [(ngModel)]="facturer" /> Émettre la facture (numéro attribué, PDF déposé)</label>
+            }
           }
         }
         <div class="navigation">

@@ -67,3 +67,33 @@ def ligne(r, p=None, quantite=1, **kw):
     kw.setdefault('prix_unitaire_ttc', p.prix_ttc)
     kw.setdefault('taux_tva', p.taux_tva)
     return LigneRdv.objects.create(rendez_vous=r, prestation=p, quantite=quantite, **kw)
+
+
+def paiement(owner=PRO, montant='60.00', nature='solde', moyen='especes', source='manuel', quand=None, **kw):
+    from api.services.paiements import enregistrer
+    return enregistrer(owner, source=source, nature=nature, moyen=moyen, montant_brut=Decimal(montant),
+                       date_encaissement=quand or timezone.now(), **kw)
+
+
+def affectation(p, r, montant=None, validee=True, methode='manuelle', **kw):
+    from api.models import Affectation
+    return Affectation.objects.create(paiement=p, rendez_vous=r, montant_affecte=Decimal(montant or p.montant_brut),
+                                      methode=methode, raison='test', validee=validee,
+                                      validee_le=timezone.now() if validee else None, **kw)
+
+
+def facture(owner=PRO, cl=None, r=None, statut='brouillon', **kw):
+    from api.models import Facture
+    cl = cl or (r.client if r is not None else client(owner=owner))
+    return Facture.objects.create(owner_email=owner, client=cl, rendez_vous=r, date=timezone.localdate(),
+                                  statut=statut, **kw)
+
+
+def profil_factures(owner=PRO, **kw):
+    p = profil(owner=owner)
+    p.module_factures_actif = True
+    p.prefixe_facture = kw.pop('prefixe', 'F')
+    for k, v in kw.items():
+        setattr(p, k, v)
+    p.save()
+    return p

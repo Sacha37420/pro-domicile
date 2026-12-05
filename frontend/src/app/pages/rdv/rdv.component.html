@@ -20,6 +20,48 @@
     </div>
   </div>
 
+  @if (issueADecider() && !annulationOuverte()) {
+    <p class="avertissement" role="status">Rendez-vous annulé avec une avance payée : décidez de son sort.
+      <button class="btn btn-secondary" type="button" (click)="ouvrirAnnulation()">Décider</button></p>
+  }
+  @if (rdv()?.annulation; as an) {
+    <p class="info-msg bandeau" role="status">Annulé à l'initiative {{ an.initiative === 'pro' ? 'du professionnel' : 'du client' }} —
+      avance {{ libIssue[an.issue_avance] | lowercase }} ({{ an.montant_concerne | euros }})@if (an.nouveau_rdv) {, reportée sur
+      <a [routerLink]="['/rdv', an.nouveau_rdv]">le nouveau rendez-vous</a>}.</p>
+  }
+  @if (annulationOuverte()) {
+    <section class="card bandeau" aria-labelledby="t-annul">
+      <h2 id="t-annul" class="titre-carte">{{ issueADecider() ? 'Sort de l’avance' : 'Annuler le rendez-vous' }}</h2>
+      <form class="annulation" (ngSubmit)="confirmerAnnulation()">
+        <fieldset class="choix">
+          <legend>Qui annule ?</legend>
+          <label class="option"><input type="radio" name="initiative" value="client" [(ngModel)]="annul.initiative" (ngModelChange)="proposer()" /> Le client</label>
+          <label class="option"><input type="radio" name="initiative" value="pro" [(ngModel)]="annul.initiative" (ngModelChange)="proposer()" /> Moi (le professionnel)</label>
+        </fieldset>
+        @if (proposee(); as p) {
+          <p class="mute">
+            Avance payée : {{ p.montant | euros }} ({{ p.nature_avance === 'acompte' ? 'acompte' : 'arrhes' }}).
+            {{ p.dans_delai_sans_frais ? 'Dans' : 'Hors' }} du délai d'annulation sans frais ({{ p.delai_heures }} h).
+            Issue proposée : <strong>{{ libIssue[p.issue_proposee] }}</strong>.
+          </p>
+        }
+        <div class="form-group"><label for="a-issue">Sort de l'avance</label>
+          <select id="a-issue" name="issue" [(ngModel)]="annul.issue_avance">
+            @for (i of issues; track i[0]) { <option [value]="i[0]">{{ i[1] }}</option> }
+          </select></div>
+        @if (annul.issue_avance === 'reportee') {
+          <div class="form-group"><label for="a-nouveau">N° du nouveau rendez-vous</label>
+            <input id="a-nouveau" name="nouveau" inputmode="numeric" [(ngModel)]="annul.nouveau_rdv" /></div>
+        }
+        <div class="form-group"><label for="a-motif">Motif (facultatif)</label>
+          <input id="a-motif" name="motif" [(ngModel)]="annul.motif" /></div>
+        <div class="actions">
+          <button class="btn btn-danger" type="submit">{{ issueADecider() ? 'Enregistrer' : 'Confirmer l’annulation' }}</button>
+          <button class="btn btn-ghost" type="button" (click)="annulationOuverte.set(false)">Fermer</button>
+        </div>
+      </form>
+    </section>
+  }
   @if (erreur()) { <p class="error-msg bandeau" role="alert">{{ erreur() }}</p> }
   @if (info()) { <p class="info-msg bandeau" role="status">{{ info() }}</p> }
   @for (a of avertissements(); track a.type) {

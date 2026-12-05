@@ -2,7 +2,7 @@ import { Injectable, inject, signal } from '@angular/core';
 import { Api } from './api';
 import { Accueil } from './modeles';
 
-/** Accueil. `GET /api/a-traiter/` s'ajoute au lot 5. */
+/** Accueil et compteur « À traiter » (liste détaillée : PaiementsService.aTraiter). */
 @Injectable({ providedIn: 'root' })
 export class AccueilService {
   private api = inject(Api);

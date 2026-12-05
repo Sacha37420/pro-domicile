@@ -1,4 +1,4 @@
-import { Component, ElementRef, HostListener, OnInit, inject, signal, ViewChild } from '@angular/core';
+import { Component, ElementRef, HostListener, OnInit, computed, inject, signal, ViewChild } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { RouterOutlet, RouterLink, RouterLinkActive } from '@angular/router';
 import { KeycloakService } from './core/keycloak.service';
@@ -40,15 +40,23 @@ export class AppComponent implements OnInit {
   protected noop = (): void => {};
   protected closeMobileFn = (): void => this.closeMobile();
 
-  readonly navItems: NavItem[] = [
+  /** Module factures activé : sinon l'entrée de navigation est masquée (règle des modules inactifs). */
+  protected facturesActif = signal(false);
+
+  readonly navItems = computed<NavItem[]>(() => [
     { path: '/aujourdhui',  label: "Aujourd'hui", abbr: 'Au' },
+    { path: '/a-traiter',   label: 'À traiter',   abbr: 'ÀT' },
     { path: '/agenda',      label: 'Agenda',      abbr: 'Ag' },
     { path: '/clients',     label: 'Clients',     abbr: 'Cl' },
+    { path: '/encaissements', label: 'Encaissements', abbr: 'En' },
+    { path: '/rapprochement', label: 'Rapprochement', abbr: 'Ra' },
+    { path: '/reservations-payees', label: 'Réservations payées', abbr: 'Rv' },
+    ...(this.facturesActif() ? [{ path: '/factures', label: 'Factures', abbr: 'Fa' }] : []),
     { path: '/prestations', label: 'Prestations', abbr: 'Pr' },
     { path: '/reglages',    label: 'Réglages',    abbr: 'Ré' },
     { path: '/demarrage',   label: 'Démarrage',   abbr: 'Dé' },
     ...(this.ctx.estAdmin ? [{ path: '/admin/listes', label: 'Listes communes', abbr: 'Li' }] : []),
-  ];
+  ]);
 
   ngOnInit(): void {
     this.profil.mesInvitations().subscribe({
@@ -56,6 +64,7 @@ export class AppComponent implements OnInit {
       error: () => {},
     });
     this.accueil.rafraichirCompteur();
+    this.profil.lire().subscribe({ next: p => this.facturesActif.set(!!p.module_factures_actif), error: () => {} });
   }
 
   /** Comptable : choisir le professionnel lu (lecture seule), ou revenir à ses propres données. */

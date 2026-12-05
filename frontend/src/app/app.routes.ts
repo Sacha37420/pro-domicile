@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { adminSeulement, demarrageTermine } from './core/gardes';
+import { adminSeulement, demarrageTermine, moduleActif } from './core/gardes';
 
 export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'aujourdhui' },
@@ -16,6 +16,14 @@ export const routes: Routes = [
       { path: 'clients/:id', loadComponent: () => import('./pages/client/client.component').then(m => m.ClientComponent) },
       { path: 'prestations', loadComponent: () => import('./pages/prestations/prestations.component').then(m => m.PrestationsComponent) },
       { path: 'prestations/:id', loadComponent: () => import('./pages/prestation/prestation.component').then(m => m.PrestationComponent) },
+      { path: 'a-traiter', loadComponent: () => import('./pages/a-traiter/a-traiter.component').then(m => m.ATraiterComponent) },
+      { path: 'encaissements', loadComponent: () => import('./pages/encaissements/encaissements.component').then(m => m.EncaissementsComponent) },
+      { path: 'rapprochement', loadComponent: () => import('./pages/rapprochement/rapprochement.component').then(m => m.RapprochementComponent) },
+      { path: 'reservations-payees', loadComponent: () => import('./pages/reservations-payees/reservations-payees.component').then(m => m.ReservationsPayeesComponent) },
+      {
+        path: 'factures', canActivate: [moduleActif('factures')],
+        loadComponent: () => import('./pages/factures/factures.component').then(m => m.FacturesComponent),
+      },
       { path: 'reglages', loadComponent: () => import('./pages/reglages/reglages.component').then(m => m.ReglagesComponent) },
       {
         path: 'admin/listes', canActivate: [adminSeulement],

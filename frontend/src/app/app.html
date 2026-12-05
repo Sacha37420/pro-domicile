@@ -1,5 +1,5 @@
 <ng-template #navList let-onNavigate="onNavigate">
-  @for (item of navItems; track item.label) {
+  @for (item of navItems(); track item.label) {
     <a
       [routerLink]="item.path"
       routerLinkActive="active"
@@ -10,7 +10,7 @@
     >
       <span class="nav-icon">{{ item.abbr }}</span>
       <span class="nav-label">{{ item.label }}</span>
-      @if (item.path === '/aujourdhui' && accueil.aTraiter()) {
+      @if (item.path === '/a-traiter' && accueil.aTraiter()) {
         <span class="nav-compteur" [attr.aria-label]="accueil.aTraiter() + ' à traiter'">{{ accueil.aTraiter() }}</span>
       }
     </a>

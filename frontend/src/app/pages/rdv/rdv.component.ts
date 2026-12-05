@@ -1,4 +1,5 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { LowerCasePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Observable } from 'rxjs';
@@ -6,8 +7,9 @@ import { RendezVousService } from '../../core/rendez-vous.service';
 import { PrestationsService } from '../../core/prestations.service';
 import { ContexteService } from '../../core/contexte.service';
 import { messageErreur } from '../../core/erreurs';
+import { PaiementsService } from '../../core/paiements.service';
 import {
-  Avertissement, BADGE_STATUT, LIBELLES_STATUT, Prestation, RendezVous, ReouvertureRdv, StatutRdv, VariantePrestation,
+  AnnulationProposee, Avertissement, BADGE_STATUT, LIBELLES_ISSUE, LIBELLES_STATUT, Prestation, RendezVous, ReouvertureRdv, StatutRdv, VariantePrestation,
 } from '../../core/modeles';
 import { DateHeurePipe, EurosPipe, depuisSaisie, versSaisie } from '../../shared/format';
 
@@ -21,14 +23,13 @@ const ACTIONS: Action[] = [
   { nom: 'effectuer', libelle: 'Marquer effectué', depuis: ['confirme'], style: 'btn-secondary' },
   { nom: 'non-honore', libelle: 'Non honoré', depuis: ['prevu', 'confirme'], style: 'btn-ghost',
     confirmer: 'Marquer ce rendez-vous comme non honoré ?' },
-  { nom: 'annuler', libelle: 'Annuler le rendez-vous', depuis: ['prevu', 'confirme'], style: 'btn-danger',
-    confirmer: 'Annuler ce rendez-vous ?' },
+  { nom: 'annuler', libelle: 'Annuler le rendez-vous', depuis: ['a_qualifier', 'prevu', 'confirme'], style: 'btn-danger' },
 ];
 
 @Component({
   selector: 'app-rdv',
   standalone: true,
-  imports: [FormsModule, RouterLink, EurosPipe, DateHeurePipe],
+  imports: [FormsModule, RouterLink, LowerCasePipe, EurosPipe, DateHeurePipe],
   templateUrl: './rdv.component.html',
   styleUrl: './rdv.component.scss',
 })
@@ -51,6 +52,17 @@ export class RdvComponent implements OnInit {
   protected edition = { debut: '', fin: '', avance_demandee: '', nature_avance: '', commentaire: '' };
   protected nouvelleLigne = { prestation: null as number | null, variante: null as number | null, quantite: 1 };
   protected motif = '';
+  private paiementsApi = inject(PaiementsService);
+  protected libIssue = LIBELLES_ISSUE;
+  protected issues = Object.entries(LIBELLES_ISSUE);
+  protected annulationOuverte = signal(false);
+  protected proposee = signal<AnnulationProposee | null>(null);
+  protected annul = { initiative: 'client' as 'client' | 'pro', issue_avance: '', nouveau_rdv: '', motif: '' };
+  /** RDV annulé (par l'agenda) avec une avance payée et sans décision : le sort de l'avance reste à choisir. */
+  protected issueADecider = computed(() => {
+    const r = this.rdv();
+    return !!r && !this.ctx.lectureSeule() && r.statut === 'annule' && !r.annulation && Number(r.avance_payee) > 0;
+  });
 
   protected fige = computed(() => this.rdv()?.statut === 'cloture');
   protected modifiable = computed(() => !this.ctx.lectureSeule() && !this.fige());
@@ -106,7 +118,39 @@ export class RdvComponent implements OnInit {
     }), 'Rendez-vous enregistré.', r => { this.afficher(r); this.charger(); });
   }
 
+  /** Annulation : l'app propose l'issue de l'avance (selon nature, délai, initiative), l'utilisateur confirme ou change. */
+  ouvrirAnnulation(): void {
+    this.annul = { initiative: 'client', issue_avance: '', nouveau_rdv: '', motif: '' };
+    this.annulationOuverte.set(true);
+    this.proposer();
+  }
+
+  proposer(): void {
+    this.paiementsApi.annulationProposee(this.id, this.annul.initiative).subscribe({
+      next: p => { this.proposee.set(p); this.annul.issue_avance = p.issue_proposee; },
+      error: e => this.erreur.set(messageErreur(e)),
+    });
+  }
+
+  confirmerAnnulation(): void {
+    const corps = {
+      initiative: this.annul.initiative, issue_avance: this.annul.issue_avance, motif: this.annul.motif,
+      nouveau_rdv: this.annul.issue_avance === 'reportee' ? Number(this.annul.nouveau_rdv) || null : null,
+    };
+    if (this.issueADecider()) {
+      this.executer(this.paiementsApi.decider({ rendez_vous: this.id, ...corps }), 'Sort de l’avance enregistré.',
+        () => { this.annulationOuverte.set(false); this.charger(); });
+      return;
+    }
+    this.executer(this.api.annuler(this.id, corps), 'Rendez-vous annulé.', r => {
+      this.annulationOuverte.set(false);
+      this.afficher(r);
+      this.charger();
+    });
+  }
+
   lancer(a: Action): void {
+    if (a.nom === 'annuler') { this.ouvrirAnnulation(); return; }
     if (a.confirmer && !window.confirm(a.confirmer)) return;
     const appels: Record<string, () => Observable<RendezVous>> = {
       qualifier: () => this.api.qualifier(this.id), ignorer: () => this.api.ignorer(this.id),

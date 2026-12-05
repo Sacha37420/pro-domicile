@@ -180,3 +180,66 @@ revoir**. Ce fichier ne remplace pas `FEUILLE_DE_ROUTE.md` : il en explique les 
   et 5 ne sont pas livrés). En cas d'erreur, l'assistant revient à l'étape du champ fautif
   (`lignes` → 1, `sorties_stock` → 2, `paiement`/`bons` → 3) ; sinon il reste à l'étape 4.
 - Les pages d'exemple du gabarit (`home`, `profile`) sont retirées ; `/` mène à `/aujourdhui`.
+
+## D11 — Paiements : journal chaîné, rapprochement noté, factures minimales (2026-12-05)
+
+- **Chaîne d'empreintes.** Il y a une chaîne par professionnel, ordonnée par `id`.
+  - L'empreinte vaut `sha256(empreinte précédente ␞ champs immuables)`. Les champs sont séparés
+    par `␟`, la date est en UTC ISO et les montants ont 2 décimales.
+  - Un verrou consultatif PostgreSQL (`pg_advisory_xact_lock`) sérialise les écritures d'un même
+    professionnel.
+  - L'immuabilité est tenue par le modèle et par son QuerySet : `save`, `delete`, `update` et
+    `delete` en masse sont refusés, sauf la mise à jour du seul `statut`. La réponse est un 409
+    avec un message clair.
+- **Correction.** C'est un nouveau paiement de signe inverse lié par `corrige`. Il est refusé
+  s'il est de même signe ou si le cumul des corrections dépasse le paiement d'origine. Il suit
+  les affectations validées du paiement corrigé, au prorata (y compris vers un RDV clôturé).
+- **Ordre de rapprochement.**
+  - Il suit le cahier des charges : lien direct (métadonnées) → saisie depuis le RDV → code de
+    référence (un seul RDV trouvé) → score.
+  - Poids du score :
+    - fenêtre 0,2 ;
+    - pour une avance : montant = avance attendue +0,5, email du payeur +0,3 ;
+    - pour un solde : montant = reste +0,7 (ou ±5 % du reste +0,4), nom du payeur +0,1.
+  - Affectation automatique si un seul candidat est ≥ 0,9 et qu'aucun autre ne l'atteint. Sinon,
+    jusqu'à 3 suggestions ≥ 0,3, jamais validées.
+  - Un RDV rejeté n'est plus reproposé pour ce paiement.
+  - Ces poids sont un premier réglage : à recalibrer sur données réelles (lot de calibrage).
+- **Pas de lien `connexion` sur `Paiement` pour l'instant.** Il arrivera avec le lot des
+  connexions (Stripe/SumUp), qui crée le modèle `Connexion`.
+- **Annulation venue de l'agenda.**
+  - Aucune issue n'est décidée à la place de l'utilisateur : « À traiter » signale l'annulation
+    sans issue si une avance était payée.
+  - Pour la décider, on crée l'annulation par `POST /api/annulations/`. Cette route est ouverte
+    pour cela, et seulement pour un RDV déjà annulé sans décision.
+  - L'annulation par l'app passe par `POST /api/rdv/{id}/annuler/`. Si l'issue est invalide,
+    rien n'est écrit (le RDV reste dans son état).
+- **Factures.**
+  - Le PDF est minimal : une page, police standard WinAnsi, généré sans dépendance.
+  - L'email part par `send_mail` **sans pièce jointe** : le PDF reste dans storage.
+  - Une route `GET /api/factures/{id}/pdf/`, derrière l'authentification, relit le PDF dans
+    storage. Le navigateur ne parle qu'à l'API, le jeton passe en en-tête.
+  - Si storage est indisponible à l'émission, le numéro reste attribué (pas de trou) et le
+    message est rendu (voir D4).
+- **Marge de la fiche client (provisoire).** Marge = CA des RDV clôturés − commissions des
+  canaux − frais de paiement affectés. Le coût matière et le temps s'ajoutent au lot de
+  rentabilité ; le libellé de la marge le dit.
+- **Contenus d'aide.** Les guides des paiements manuels et les articles sont rédigés sans seuil
+  chiffré qui change avec la loi (franchise, barèmes). Ces valeurs viendront des lots fiscaux,
+  avec leur source officielle. Références légales citées : art. 1590 du Code civil, art. L214-1
+  du Code de la consommation, art. 293 B du CGI, art. 9 du RGPD.
+
+## Choix mineurs du lot 5 (2026-12-05)
+
+- **« À traiter ».** C'est une page à part (`/a-traiter`), avec un filtre par type. Le compteur
+  de la navigation y mène, et non plus vers « Aujourd'hui ».
+- **Navigation.** Elle a 4 nouvelles entrées : Encaissements, Rapprochement, Réservations
+  payées, Factures. Factures n'est montrée que si le module est actif, et la route est gardée
+  par `moduleActif('factures')`.
+- **Clôture, étape 3.** Trois choix : pas de paiement maintenant, saisir le paiement (moyen,
+  montant prérempli au reste à payer), ou rattacher un paiement déjà reçu (candidats de l'API).
+  La facture est proposée à l'étape 4 si le module est actif.
+- **Annulation sur la page du RDV.** Le bouton ouvre un formulaire : qui annule, issue proposée
+  (et pourquoi : nature, délai), issue modifiable, n° du nouveau RDV pour un report, motif.
+  L'annulation est aussi possible depuis « à qualifier ».
+- **Contrainte `affectation_score_0_1`** ajoutée en base, comme l'exige la feuille de route.

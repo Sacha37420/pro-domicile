@@ -23,6 +23,9 @@ class Conflit(Exception):
 
 
 def gestionnaire(exc, context):
+    from .models import PaiementImmuable
+    if isinstance(exc, PaiementImmuable):
+        return Response({'detail': str(exc)}, status=status.HTTP_409_CONFLICT)
     if isinstance(exc, Conflit):
         return Response({'detail': exc.message, **exc.details}, status=status.HTTP_409_CONFLICT)
     if isinstance(exc, (ProtectedError, RestrictedError)):

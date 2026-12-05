@@ -1,8 +1,8 @@
 import { Injectable, inject } from '@angular/core';
 import { Api } from './api';
-import { AdresseClient, Client, FicheSante, Page } from './modeles';
+import { AdresseClient, Client, FicheSante, Page, SyntheseClient } from './modeles';
 
-/** Clients. La synthèse (`/synthese/`) s'ajoute au lot 5. */
+/** Clients, adresses, fiche santé, synthèse. */
 @Injectable({ providedIn: 'root' })
 export class ClientsService {
   private api = inject(Api);
@@ -21,6 +21,8 @@ export class ClientsService {
   }
   modifierAdresse(id: number, a: Partial<AdresseClient>) { return this.api.patch<AdresseClient>(`adresses/${id}/`, a); }
   supprimerAdresse(id: number) { return this.api.delete(`adresses/${id}/`); }
+
+  synthese(id: number) { return this.api.get<SyntheseClient>(`clients/${id}/synthese/`); }
 
   ficheSante(id: number) { return this.api.get<FicheSante>(`clients/${id}/fiche-sante/`); }
   enregistrerFicheSante(id: number, f: Partial<FicheSante>) {

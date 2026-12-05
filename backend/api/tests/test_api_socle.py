@@ -173,6 +173,17 @@ class ClientsApiTests(ApiTestCase):
                             {'allergies': 'Latex', 'consentement_explicite': timezone.now().isoformat()}, 200)
 
 
+    def test_synthese(self):
+        r = f.rdv(cl=self.cl, statut='cloture')
+        f.ligne(r)
+        f.affectation(f.paiement(montant='40.00'), r)
+        rep = self.verifier_route('GET', f'/api/clients/{self.cl.pk}/synthese/', attendu=200)
+        self.assertEqual(rep.data['ca'], Decimal('60.00'))
+        self.assertEqual(rep.data['impayes'], Decimal('20.00'))
+        self.assertEqual(rep.data['rdv']['total'], 1)
+        self.assertIn('marge', rep.data)
+
+
 class PrestationsApiTests(ApiTestCase):
     def setUp(self):
         f.profil()

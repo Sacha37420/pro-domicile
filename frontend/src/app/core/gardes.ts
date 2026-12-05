@@ -22,3 +22,15 @@ export const adminSeulement: CanActivateFn = () => {
   const ctx = inject(ContexteService);
   return ctx.estAdmin ? true : inject(Router).parseUrl('/aujourdhui');
 };
+
+/** Règle « Pages des modules inactifs masquées » : la page d'un module non activé renvoie à l'accueil
+ *  (le serveur refuse de toute façon ses écritures, avec un message lisible). */
+export function moduleActif(nom: string): CanActivateFn {
+  return () => {
+    const router = inject(Router);
+    return inject(ProfilService).lire().pipe(
+      map(p => (nom === 'factures' ? p.module_factures_actif : !!p.modules_actives?.[nom]) ? true : router.parseUrl('/aujourdhui')),
+      catchError(() => of(router.parseUrl('/aujourdhui'))),
+    );
+  };
+}

@@ -1,0 +1,84 @@
+import { Component, OnInit, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
+import { AccueilService } from '../../core/accueil.service';
+import { messageErreur } from '../../core/erreurs';
+import { BADGE_GRAVITE, ElementATraiter } from '../../core/modeles';
+import { PaiementsService } from '../../core/paiements.service';
+
+const TYPES: { valeur: string; libelle: string }[] = [
+  { valeur: '', libelle: 'Tout' },
+  { valeur: 'rdv_a_qualifier', libelle: 'RDV à qualifier' },
+  { valeur: 'rdv_a_cloturer', libelle: 'RDV passés non clôturés' },
+  { valeur: 'paiement_non_affecte', libelle: 'Paiements non affectés' },
+  { valeur: 'suggestion_a_valider', libelle: 'Suggestions à valider' },
+  { valeur: 'avance_non_payee', libelle: 'Avances non payées' },
+  { valeur: 'annulation_sans_issue', libelle: 'Annulations sans issue' },
+];
+
+/** Liste unique « À traiter », calculée par le serveur à chaque lecture. */
+@Component({
+  selector: 'app-a-traiter',
+  standalone: true,
+  imports: [FormsModule, RouterLink],
+  template: `
+<div class="page">
+  <div class="page-header">
+    <div><h1>À traiter</h1><p class="subtitle">{{ total() }} élément(s) attendent votre décision</p></div>
+  </div>
+  <div class="filtres">
+    <div class="form-group">
+      <label for="type">Afficher</label>
+      <select id="type" [(ngModel)]="type" (ngModelChange)="charger()">
+        @for (t of types; track t.valeur) { <option [value]="t.valeur">{{ t.libelle }}</option> }
+      </select>
+    </div>
+  </div>
+  @if (erreur()) { <p class="error-msg" role="alert">{{ erreur() }}</p> }
+  <section class="card">
+    @if (!elements().length && !erreur()) { <p class="empty-msg">Rien à traiter. Tout est à jour.</p> }
+    <ul class="liste">
+      @for (e of elements(); track $index) {
+        <li>
+          <span class="badge" [class]="badge[e.gravite] || 'badge-gray'">{{ e.gravite }}</span>
+          <span class="texte">{{ e.texte }}</span>
+          <a class="btn btn-ghost" [routerLink]="e.lien">Ouvrir</a>
+        </li>
+      }
+    </ul>
+  </section>
+</div>`,
+  styles: [`
+.filtres { max-width: 360px; }
+.liste { list-style: none; margin: 0; padding: 0; }
+.liste li { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) 0; border-bottom: 1px solid var(--border); min-height: 44px; }
+.liste li:last-child { border-bottom: none; }
+.texte { flex: 1; }
+.btn { min-height: 44px; display: inline-flex; align-items: center; }
+@media (max-width: 899px) { .liste li { flex-wrap: wrap; } .texte { flex-basis: 100%; order: 3; } }
+`],
+})
+export class ATraiterComponent implements OnInit {
+  private api = inject(PaiementsService);
+  private accueil = inject(AccueilService);
+  protected types = TYPES;
+  protected badge = BADGE_GRAVITE;
+  protected type = '';
+  protected elements = signal<ElementATraiter[]>([]);
+  protected total = signal(0);
+  protected erreur = signal('');
+
+  ngOnInit(): void { this.charger(); }
+
+  charger(): void {
+    this.api.aTraiter(this.type || undefined).subscribe({
+      next: r => {
+        this.elements.set(r.elements);
+        this.total.set(r.total);
+        this.erreur.set('');
+        if (!this.type) this.accueil.aTraiter.set(r.total);
+      },
+      error: e => this.erreur.set(messageErreur(e)),
+    });
+  }
+}

@@ -6,9 +6,14 @@ import { PrestationsService } from '../../core/prestations.service';
 import { AccueilService } from '../../core/accueil.service';
 import { ContexteService } from '../../core/contexte.service';
 import { champsEnErreur, messageErreur } from '../../core/erreurs';
-import { EcranCloture, Prestation } from '../../core/modeles';
+import { EcranCloture, MOYENS_MANUELS, Prestation } from '../../core/modeles';
+import { ProfilService } from '../../core/profil.service';
 import { EurosPipe } from '../../shared/format';
 
+interface CandidatPaiement {
+  id: number; date_encaissement: string; montant_brut: string; reste_a_affecter: string; moyen: string; nature: string;
+  payeur_nom: string; libelle: string;
+}
 interface LigneSaisie { id?: number; prestation: number; nom: string; quantite: number; remise: string; prix: string; }
 
 const ETAPES = ['Prestations faites', 'Produits consommés', 'Paiement', 'Récapitulatif'];
@@ -33,6 +38,14 @@ export class ClotureComponent implements OnInit {
   private prestationsApi = inject(PrestationsService);
   private accueil = inject(AccueilService);
   protected ctx = inject(ContexteService);
+  private profil = inject(ProfilService);
+  protected Math = Math;
+  protected moyens = MOYENS_MANUELS;
+  protected modePaiement: 'aucun' | 'saisir' | 'rattacher' = 'aucun';
+  protected paiement: { moyen: string; montant: string; candidat: number | null } = { moyen: 'especes', montant: '', candidat: null };
+  protected facturer = false;
+  protected facturesActif = signal(false);
+  protected candidats = computed(() => (this.ecran()?.paiements_candidats ?? []) as CandidatPaiement[]);
 
   protected etapes = ETAPES;
   protected etape = signal(0);
@@ -60,6 +73,25 @@ export class ClotureComponent implements OnInit {
       error: e => this.erreur.set(messageErreur(e)),
     });
     this.prestationsApi.lister({ active: true, archivee: false }).subscribe(p => this.prestations.set(p.results));
+    this.profil.lire().subscribe({ next: p => this.facturesActif.set(!!p.module_factures_actif), error: () => {} });
+  }
+
+  /** Montant payé dans le geste de clôture (pour le récapitulatif). */
+  protected payeMaintenant(): number {
+    if (this.modePaiement === 'saisir') return Number((this.paiement.montant || this.reste().toFixed(2)).replace(',', '.')) || 0;
+    if (this.modePaiement === 'rattacher') {
+      const c = this.candidats().find(x => x.id === this.paiement.candidat);
+      return c ? Math.min(Number(c.reste_a_affecter), this.reste()) : 0;
+    }
+    return 0;
+  }
+
+  private corpsPaiement(): unknown {
+    if (this.modePaiement === 'saisir') {
+      return { moyen: this.paiement.moyen, montant_brut: (this.paiement.montant || this.reste().toFixed(2)).replace(',', '.') };
+    }
+    if (this.modePaiement === 'rattacher' && this.paiement.candidat) return { id: this.paiement.candidat };
+    return null;
   }
 
   ajouterLigne(): void {
@@ -82,6 +114,14 @@ export class ClotureComponent implements OnInit {
       this.erreur.set('Indiquez au moins une prestation faite.');
       return;
     }
+    if (n === 3 && this.modePaiement === 'rattacher' && !this.paiement.candidat) {
+      this.erreur.set('Choisissez le paiement à rattacher, ou « Pas de paiement maintenant ».');
+      return;
+    }
+    if (n === 3 && this.modePaiement === 'saisir' && !(this.payeMaintenant() > 0)) {
+      this.erreur.set('Indiquez le montant reçu (par exemple 45,00).');
+      return;
+    }
     this.erreur.set('');
     this.etape.set(n);
   }
@@ -93,6 +133,8 @@ export class ClotureComponent implements OnInit {
         : { prestation: l.prestation, quantite: l.quantite, remise: l.remise || '0' }),
       sorties_stock: this.ecran()?.sorties_stock ?? [],
       bons: [],
+      paiement: this.corpsPaiement(),
+      facturer: this.facturesActif() && this.facturer,
     };
     this.envoi.set(true);
     this.erreur.set('');

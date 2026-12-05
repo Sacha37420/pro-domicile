@@ -42,6 +42,15 @@
 
       <section class="card" aria-labelledby="t-rdv">
         <h2 id="t-rdv" class="titre-carte">Historique des RDV</h2>
+        @if (synthese(); as s) {
+          <dl class="synthese">
+            <div><dt>CA (RDV clôturés)</dt><dd class="mono">{{ s.ca | euros }}</dd></div>
+            <div><dt>Marge</dt><dd class="mono" [title]="s.detail_marge">{{ s.marge | euros }}</dd></div>
+            <div><dt>Impayés</dt><dd class="mono" [class.alerte]="+s.impayes > 0">{{ s.impayes | euros }}</dd></div>
+            <div><dt>Rendez-vous</dt><dd class="mono">{{ s.rdv.total }}</dd></div>
+          </dl>
+          <p class="mute petit-texte">{{ s.detail_marge }}</p>
+        }
         @if (!rdvs().length) { <p class="empty-msg">Aucun rendez-vous.</p> }
         @if (rdvs().length) {
           <table>
