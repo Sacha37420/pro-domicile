@@ -3,6 +3,7 @@ import { Pipe, PipeTransform } from '@angular/core';
 const EUROS = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' });
 const HEURE = new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit' });
 const JOUR = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+const DATE_COURTE = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'short' });
 const DATE_HEURE = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium', timeStyle: 'short' });
 
 export function euros(v: string | number | null | undefined): string {
@@ -45,4 +46,14 @@ export class JourPipe implements PipeTransform {
 @Pipe({ name: 'dateHeure', standalone: true })
 export class DateHeurePipe implements PipeTransform {
   transform(v: string | null | undefined): string { return v ? DATE_HEURE.format(new Date(v)) : '—'; }
+}
+
+@Pipe({ name: 'dateCourte', standalone: true })
+export class DateCourtePipe implements PipeTransform {
+  /** « AAAA-MM-JJ » est lu comme une date locale (pas de décalage de fuseau). */
+  transform(v: string | null | undefined): string {
+    if (!v) return '—';
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v);
+    return DATE_COURTE.format(m ? new Date(+m[1], +m[2] - 1, +m[3]) : new Date(v));
+  }
 }

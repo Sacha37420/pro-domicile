@@ -2,7 +2,7 @@ from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
 from .views import MeView
-from .views import agenda, imports, paiements, rdv, socle
+from .views import agenda, bons, imports, paiements, rdv, socle
 
 router = DefaultRouter(trailing_slash=True)
 router.include_root_view = False
@@ -31,6 +31,10 @@ router.register('executions-synchro', agenda.ExecutionSynchroViewSet)
 router.register('regles-import', agenda.RegleImportViewSet)
 router.register('traces-agenda', agenda.TraceAgendaViewSet)
 router.register('conflits-agenda', agenda.ConflitAgendaViewSet)
+router.register('bons-cadeaux', bons.BonCadeauViewSet)
+router.register('utilisations-bons', bons.UtilisationBonViewSet)
+router.register('attestations-plateforme', bons.AttestationPlateformeViewSet)
+router.register('evenements-webhook', bons.EvenementWebhookViewSet)
 
 urlpatterns = [
     path('me/', MeView.as_view()),
@@ -42,5 +46,8 @@ urlpatterns = [
     path('reservations-payees/', paiements.ReservationsPayeesView.as_view()),
     path('exports/<str:objet>/', imports.ExportView.as_view()),
     path('agenda/synchroniser/', agenda.AgendaSynchroniserView.as_view()),
+    path('imports/releve-plateforme/', bons.RelevePlateformeView.as_view()),
+    # Seule route publique (décision du lot 8) : appelée par Stripe, signature vérifiée par connexion.
+    path('webhooks/stripe/<str:jeton>/', bons.StripeWebhookView.as_view()),
     path('', include(router.urls)),
 ]

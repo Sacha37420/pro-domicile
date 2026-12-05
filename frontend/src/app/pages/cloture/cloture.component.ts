@@ -14,6 +14,7 @@ interface CandidatPaiement {
   id: number; date_encaissement: string; montant_brut: string; reste_a_affecter: string; moyen: string; nature: string;
   payeur_nom: string; libelle: string;
 }
+interface BonUtilisable { id: number; code: string; beneficiaire_nom: string; acheteur_nom: string; solde: string; valable_jusqu_au: string; }
 interface LigneSaisie { id?: number; prestation: number; nom: string; quantite: number; remise: string; prix: string; }
 
 const ETAPES = ['Prestations faites', 'Produits consommés', 'Paiement', 'Récapitulatif'];
@@ -57,7 +58,17 @@ export class ClotureComponent implements OnInit {
   protected envoi = signal(false);
   protected total = computed(() => this.lignes().reduce(
     (s, l) => s + Math.max(0, Number(l.prix) * (l.quantite || 0) - Number(l.remise || 0)), 0));
-  protected reste = computed(() => Math.max(0, this.total() - Number(this.ecran()?.avance_payee ?? 0)));
+  protected bonsDispo = computed(() => (this.ecran()?.bons ?? []) as BonUtilisable[]);
+  protected bon = signal<{ id: number | null; montant: string }>({ id: null, montant: '' });
+  /** Bon cadeau utilisé : moyen de paiement du RDV (pas un encaissement), jamais plus que son solde. */
+  protected montantBon = computed(() => {
+    const b = this.bon();
+    const choisi = this.bonsDispo().find(x => x.id === b.id);
+    if (!choisi) return 0;
+    const avantBon = Math.max(0, this.total() - Number(this.ecran()?.avance_payee ?? 0));
+    return b.montant ? Number(b.montant.replace(',', '.')) || 0 : Math.min(Number(choisi.solde), avantBon);
+  });
+  protected reste = computed(() => Math.max(0, this.total() - Number(this.ecran()?.avance_payee ?? 0) - this.montantBon()));
 
   protected get id(): number { return Number(this.route.snapshot.paramMap.get('id')); }
 
@@ -94,6 +105,9 @@ export class ClotureComponent implements OnInit {
     return null;
   }
 
+  choisirBon(id: number | null): void { this.bon.set({ id, montant: '' }); }
+  montantDuBon(v: string): void { this.bon.update(b => ({ ...b, montant: v })); }
+
   ajouterLigne(): void {
     const p = this.prestations().find(x => x.id === this.ajout);
     if (!p) return;
@@ -114,6 +128,13 @@ export class ClotureComponent implements OnInit {
       this.erreur.set('Indiquez au moins une prestation faite.');
       return;
     }
+    if (n === 3 && this.bon().id) {
+      const b = this.bonsDispo().find(x => x.id === this.bon().id);
+      if (b && this.montantBon() > Number(b.solde)) {
+        this.erreur.set(`Le bon ${b.code} n’a plus que ${b.solde} € : réduisez le montant utilisé.`);
+        return;
+      }
+    }
     if (n === 3 && this.modePaiement === 'rattacher' && !this.paiement.candidat) {
       this.erreur.set('Choisissez le paiement à rattacher, ou « Pas de paiement maintenant ».');
       return;
@@ -132,7 +153,7 @@ export class ClotureComponent implements OnInit {
         ? { id: l.id, quantite: l.quantite, remise: l.remise || '0' }
         : { prestation: l.prestation, quantite: l.quantite, remise: l.remise || '0' }),
       sorties_stock: this.ecran()?.sorties_stock ?? [],
-      bons: [],
+      bons: this.bon().id ? [{ bon: this.bon().id, montant: this.montantBon().toFixed(2) }] : [],
       paiement: this.corpsPaiement(),
       facturer: this.facturesActif() && this.facturer,
     };

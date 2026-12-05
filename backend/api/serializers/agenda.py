@@ -7,6 +7,15 @@ from rest_framework import serializers
 from ..models import ConflitAgenda, Connexion, ExecutionSynchro, Prestation, RegleImport, TraceAgenda, TypeConnecteur
 from .base import ProSerializer
 
+def adresse_webhook(request, jeton: str) -> str:
+    from django.conf import settings
+    chemin = f"{settings.FORCE_SCRIPT_NAME or ''}/api/webhooks/stripe/{jeton}/"
+    if request is None:
+        return chemin
+    url = request.build_absolute_uri(chemin)
+    return url if settings.DEBUG else url.replace('http://', 'https://', 1)
+
+
 CHAMPS_CONFIGURABLES = ('cle_api', 'secret_webhook', 'url_ical', 'agendas_selectionnes', 'agenda_ecriture')
 
 
@@ -19,13 +28,23 @@ class ConnexionSerializer(ProSerializer):
     secret_webhook = serializers.CharField(write_only=True, required=False, allow_blank=True, max_length=500)
     url_ical = serializers.CharField(write_only=True, required=False, allow_blank=True, max_length=2000)
     secrets_renseignes = serializers.SerializerMethodField()
+    adresse_webhook = serializers.SerializerMethodField()
 
     class Meta:
         model = Connexion
         fields = ['id', 'type', 'type_slug', 'type_nom', 'categorie', 'etat', 'derniere_synchro',
                   'historique_importe_le', 'dernier_message_erreur', 'agendas_selectionnes', 'agenda_ecriture',
-                  'liens_stripe_declares', 'cle_api', 'secret_webhook', 'url_ical', 'secrets_renseignes']
+                  'liens_stripe_declares', 'cle_api', 'secret_webhook', 'url_ical', 'secrets_renseignes',
+                  'adresse_webhook']
         read_only_fields = ['etat', 'derniere_synchro', 'historique_importe_le', 'dernier_message_erreur']
+
+    champs_proprietaire = ('adresse_webhook',)
+
+    def get_adresse_webhook(self, obj):
+        """Adresse à coller dans Stripe (connexion Stripe seulement) ; montrée au seul propriétaire."""
+        if obj.type.slug != 'stripe' or not obj.jeton_webhook:
+            return None
+        return adresse_webhook(self.context.get('request'), obj.jeton_webhook)
 
     def get_secrets_renseignes(self, obj):
         return {nom: obj.secret_renseigne(nom) for nom in Connexion.SECRETS}
@@ -47,6 +66,12 @@ class ConnexionSerializer(ProSerializer):
                                if type_.slug in ('google_agenda', 'zen_agenda', 'outlook') else '')})
         if 'liens_stripe_declares' in self.initial_data and type_.slug != 'stripe':
             raise serializers.ValidationError({'liens_stripe_declares': 'Réservé à la connexion Stripe.'})
+        liens = attrs.get('liens_stripe_declares')
+        if liens is not None:
+            valeurs = ('bon_cadeau', 'acompte', 'arrhes', 'solde')
+            if not isinstance(liens, dict) or not all(isinstance(k, str) and k and v in valeurs for k, v in liens.items()):
+                raise serializers.ValidationError({'liens_stripe_declares': (
+                    'Attendu : {identifiant du lien de paiement ou du produit Stripe : bon_cadeau | acompte | arrhes | solde}.')})
         url = attrs.get('url_ical')
         if url:
             p = urlsplit(url.strip())

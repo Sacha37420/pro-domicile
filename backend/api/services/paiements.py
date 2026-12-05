@@ -125,7 +125,7 @@ def valider(a: Affectation) -> Affectation:
         return a
     if a.rejetee_le:
         raise Conflit('Cette suggestion a été rejetée.')
-    verifier_rdv(a.rendez_vous)
+    verifier_rdv(a.rendez_vous, autoriser_cloture=a.paiement.nature == 'versement_plateforme')
     verifier_borne(a.paiement, a.montant_affecte, sauf=a)
     a.validee, a.validee_le = True, timezone.now()
     a.save(update_fields=['validee', 'validee_le'])
@@ -253,11 +253,51 @@ def deja_rejetes(p: Paiement) -> set[int]:
     return set(p.affectations.filter(rejetee_le__isnull=False).values_list('rendez_vous_id', flat=True))
 
 
+def lire_date_rdv(valeur):
+    """« date du rendez-vous » saisie par le client sur le lien Stripe : JJ/MM/AAAA ou AAAA-MM-JJ."""
+    from datetime import date
+    v = str(valeur or '').strip()
+    m = re.fullmatch(r'(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})', v)
+    try:
+        if m:
+            annee = int(m.group(3)) + (2000 if len(m.group(3)) == 2 else 0)
+            return date(annee, int(m.group(2)), int(m.group(1)))
+        return date.fromisoformat(v) if v else None
+    except ValueError:
+        return None
+
+
+def repartir_versement(p: Paiement) -> list[int]:
+    """Règle « Répartition d'un versement de plateforme » : RDV du canal sur la période, non encore
+    payés ; une suggestion par RDV (part du RDV, commission en frais), jusqu'au montant versé."""
+    from .rdv import commission_attendue, reste_a_payer
+    if p.canal_id is None:
+        return []
+    m = p.metadonnees_brutes or {}
+    debut = lire_date_rdv(m.get('periode_debut')) or timezone.localdate(p.date_encaissement - timedelta(days=45))
+    fin = lire_date_rdv(m.get('periode_fin')) or timezone.localdate(p.date_encaissement)
+    exclus = deja_rejetes(p) | set(p.affectations.values_list('rendez_vous_id', flat=True))
+    reste = p.reste_a_affecter()
+    out = []
+    for r in (RendezVous.objects.filter(owner_email=p.owner_email, canal_id=p.canal_id, debut__date__gte=debut,
+                                        debut__date__lte=fin, statut__in=STATUTS_AFFECTABLES + ('cloture',))
+              .exclude(pk__in=exclus).order_by('debut')):
+        du = reste_a_payer(r)
+        if du <= ZERO or reste <= ZERO:
+            continue
+        part = min(du, reste)
+        out.append(affecter(p, r, part, 'score_auto', f'RDV du canal sur la période du versement ({debut:%d/%m} – {fin:%d/%m})',
+                            False, score=Decimal('0.5'), frais=commission_attendue(r), autoriser_cloture=True).pk)
+        reste -= part
+    return out
+
+
 def candidats_par_score(p: Paiement) -> list[tuple[RendezVous, Decimal, list[str]]]:
     """Règle « Rapprochement par score » : fenêtre et critères selon la nature du paiement."""
     from .rdv import reste_a_payer
     date, montant = p.date_encaissement, p.montant_brut
     exclus = deja_rejetes(p)
+    date_rdv = lire_date_rdv((p.metadonnees_brutes or {}).get('date_rdv'))
     base = RendezVous.objects.filter(owner_email=p.owner_email, statut__in=STATUTS_AFFECTABLES).select_related('client')
     resultats = []
     if p.nature in Paiement.NATURES_AVANCE:
@@ -273,6 +313,9 @@ def candidats_par_score(p: Paiement) -> list[tuple[RendezVous, Decimal, list[str
             if p.payeur_email and r.client.email and p.payeur_email.lower() == r.client.email.lower():
                 score += Decimal('0.3')
                 raisons.append('email du payeur = email de la cliente')
+            if date_rdv is not None and timezone.localdate(r.debut) == date_rdv:
+                score += Decimal('0.3')
+                raisons.append('date du rendez-vous indiquée au paiement')
             resultats.append((r, min(score, UN), raisons))
     elif p.nature in ('solde', 'autre'):
         # Solde sur place : du début du RDV à 2 h après sa fin ; montant proche du reste à payer.
@@ -310,6 +353,8 @@ def montant_pour(p: Paiement, rdv: RendezVous) -> Decimal:
 def rapprocher(p: Paiement) -> dict:
     """Crée les affectations (certaines, validées) ou les suggestions (jamais validées en silence)."""
     p = Paiement.objects.get(pk=p.pk)
+    if p.statut == 'encaisse' and p.nature == 'versement_plateforme' and p.montant_brut > ZERO:
+        return {'methode': None, 'suggestions': repartir_versement(p)}
     if p.statut != 'encaisse' or p.nature in NATURES_SANS_RDV or p.nature == 'versement_plateforme':
         return {'methode': None, 'raison': 'nature ou statut non affectable automatiquement'}
     if p.montant_brut <= ZERO or p.reste_a_affecter() <= ZERO:

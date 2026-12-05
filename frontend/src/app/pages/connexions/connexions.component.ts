@@ -6,7 +6,7 @@ import { ConnexionsService } from '../../core/connexions.service';
 import { ContexteService } from '../../core/contexte.service';
 import { messageErreur } from '../../core/erreurs';
 import {
-  AgendaGoogle, BADGE_ETAT_CONNEXION, ChampConfiguration, Connexion, ExecutionSynchro, LIBELLES_ETAT_CONNEXION,
+  AgendaGoogle, BADGE_ETAT_CONNEXION, CanalVente, ChampConfiguration, Connexion, ExecutionSynchro, LIBELLES_ETAT_CONNEXION,
   Prestation, RegleImport, TypeConnecteur,
 } from '../../core/modeles';
 import { PrestationsService } from '../../core/prestations.service';
@@ -48,6 +48,10 @@ export class ConnexionsComponent implements OnInit {
   protected ajout = { type: null as number | null, valeurs: {} as Record<string, string> };
   protected edition = signal<number | null>(null);
   protected valeurs: Record<string, string> = {};
+  protected canauxPlateforme = signal<CanalVente[]>([]);
+  protected releve = { canal: null as number | null };
+  private fichierReleve: File | null = null;
+  protected nouveauLien = { id: '', nature: 'acompte' };
   protected nouvelleRegle = { agenda_source: '*', motif_titre: '', action: 'ignorer' as RegleImport['action'], prestation_defaut: null as number | null };
 
   protected disponibles = computed(() => {
@@ -68,6 +72,58 @@ export class ConnexionsComponent implements OnInit {
     this.charger();
     this.profilApi.listerConnecteurs().subscribe({ next: c => this.connecteurs.set(c), error: e => this.ko(e) });
     this.prestationsApi.lister({ active: true, archivee: false }).subscribe({ next: p => this.prestations.set(p.results), error: () => {} });
+    this.prestationsApi.listerCanaux().subscribe({
+      next: p => { this.canauxPlateforme.set(p.results.filter(c => c.type === 'plateforme')); this.releve.canal = this.canauxPlateforme()[0]?.id ?? null; },
+      error: () => {},
+    });
+  }
+
+  // ── Stripe : adresse de webhook et liens déclarés ──
+  copier(texte: string): void {
+    navigator.clipboard?.writeText(texte).then(() => this.ok('Adresse copiée : collez-la dans Stripe (Développeurs › Webhooks).'), () => {});
+  }
+
+  regenerer(c: Connexion): void {
+    if (!window.confirm('Générer une nouvelle adresse ? L’ancienne cesse aussitôt de fonctionner : mettez à jour l’endpoint dans Stripe.')) return;
+    this.api.regenererJetonWebhook(c.id).subscribe({
+      next: () => { this.ok('Nouvelle adresse générée : mettez-la à jour dans Stripe.'); this.charger(); },
+      error: e => this.ko(e),
+    });
+  }
+
+  liens(c: Connexion): [string, string][] { return Object.entries(c.liens_stripe_declares ?? {}) as [string, string][]; }
+
+  declarerLien(c: Connexion): void {
+    const id = this.nouveauLien.id.trim();
+    if (!id) { this.erreur.set('Collez l’identifiant du lien de paiement (plink_…) ou du produit (prod_…).'); return; }
+    this.enregistrerLiens(c, { ...(c.liens_stripe_declares ?? {}), [id]: this.nouveauLien.nature });
+  }
+
+  retirerLien(c: Connexion, id: string): void {
+    const liens = { ...(c.liens_stripe_declares ?? {}) } as Record<string, unknown>;
+    delete liens[id];
+    this.enregistrerLiens(c, liens);
+  }
+
+  private enregistrerLiens(c: Connexion, liens: Record<string, unknown>): void {
+    this.api.modifier(c.id, { liens_stripe_declares: liens }).subscribe({
+      next: () => { this.nouveauLien = { id: '', nature: 'acompte' }; this.ok('Liens déclarés enregistrés.'); this.charger(); },
+      error: e => this.ko(e),
+    });
+  }
+
+  // ── Relevé de plateforme ──
+  choisirReleve(e: Event): void { this.fichierReleve = (e.target as HTMLInputElement).files?.[0] ?? null; }
+
+  importerReleve(): void {
+    if (!this.releve.canal || !this.fichierReleve) { this.erreur.set('Choisissez le canal et le relevé.'); return; }
+    this.api.importerReleve(this.releve.canal, this.fichierReleve).subscribe({
+      next: r => {
+        const err = r.erreurs.length ? ` ${r.erreurs.length} ligne(s) illisible(s) : ${r.erreurs.map(x => x.ligne).join(', ')}.` : '';
+        this.ok(`${r.importes} versement(s) importé(s), ${r.ignores} déjà connu(s).${err} Validez la répartition dans Rapprochement.`);
+      },
+      error: e => this.ko(e),
+    });
   }
 
   charger(): void {

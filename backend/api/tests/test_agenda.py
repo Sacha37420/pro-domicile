@@ -426,6 +426,29 @@ class ConnexionsApiTests(ApiTestCase):
         self.assertEqual(r.data['etat'], 'connectee')
         self.assertIn('1 agenda', r.data['message'])
 
+    def test_regenerer_jeton_webhook(self):
+        c = Connexion(owner_email=PRO, type=type_('stripe'), jeton_webhook='A' * 40)
+        c.save()
+        r = self.verifier_route('POST', f'/api/connexions/{c.pk}/regenerer-jeton-webhook/')
+        self.assertIn('/api/webhooks/stripe/', r.data['adresse_webhook'])
+
+    def test_import_de_releve_plateforme(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        from api import storage_client
+        canal = f.canal(nom='Wecasa', type='plateforme')
+        jour = timezone.localdate().strftime('%d/%m/%Y')
+        for c in (self.anonyme(), self.autre_client(), self.hors_groupe()):
+            fichier = SimpleUploadedFile('r.csv', f'Date;Montant\n{jour};10\n'.encode(), content_type='text/csv')
+            self.assertIn(c.post('/api/imports/releve-plateforme/', {'canal': canal.pk, 'fichier': fichier},
+                                 format='multipart').status_code, (401, 403))
+        fichier = SimpleUploadedFile('r.csv', f'Date;Montant\n{jour};10\n'.encode(), content_type='text/csv')
+        with mock.patch.object(storage_client, 'deposer', return_value='releves/r.csv'):
+            r = self.pro().post('/api/imports/releve-plateforme/', {'canal': canal.pk, 'fichier': fichier},
+                                format='multipart')
+        self.assertEqual(r.status_code, 201, r.data)
+        self.assertEqual(r.data['importes'], 1)
+
     def test_agendas_google(self):
         c = connexion(slug='google_agenda')
         with mock.patch.object(svc, 'agendas_google', return_value=[{'id': 'a', 'nom': 'Pro', 'principal': True}]):

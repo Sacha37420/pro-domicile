@@ -206,7 +206,7 @@ export interface Connexion {
   id: number; type: number; type_slug: string; type_nom: string; categorie: string; etat: EtatConnexion;
   derniere_synchro: string | null; historique_importe_le: string | null; dernier_message_erreur: string;
   agendas_selectionnes: string[]; agenda_ecriture: string; liens_stripe_declares: Record<string, unknown>;
-  secrets_renseignes: Record<'cle_api' | 'secret_webhook' | 'url_ical', boolean>;
+  secrets_renseignes: Record<'cle_api' | 'secret_webhook' | 'url_ical', boolean>; adresse_webhook?: string | null;
 }
 export interface ResultatTest { etat: EtatConnexion; message: string; connect_url?: string; }
 export interface AgendaGoogle { id: string; nom: string; principal: boolean; }
@@ -232,4 +232,24 @@ export const LIBELLES_ETAT_CONNEXION: Record<EtatConnexion, string> = {
 };
 export const BADGE_ETAT_CONNEXION: Record<EtatConnexion, string> = {
   non_connectee: 'badge-gray', connectee: 'badge-green', erreur: 'badge-red', a_reconnecter: 'badge-yellow',
+};
+
+// ── Bons cadeaux et plateformes (lot 8) ──────────────────────────────────────
+export type StatutBon = 'actif' | 'partiellement_utilise' | 'utilise' | 'expire' | 'annule';
+export interface BonCadeau {
+  id: number; code: string; acheteur_nom: string; acheteur_email: string; beneficiaire_nom: string; beneficiaire_email: string;
+  type: 'montant' | 'prestation'; montant_initial: Montant; vendu_le: string; valable_jusqu_au: string;
+  nature_tva: 'usage_unique' | 'usages_multiples'; statut: StatutBon; pdf: string; origine: 'stripe' | 'zen_agenda' | 'saisi';
+  prestation_offerte: number | null; prestation_nom: string | null; paiement_vente: number | null; solde: Montant;
+  avertissement?: string;
+}
+export interface AttestationPlateforme {
+  id: number; annee: number; canal: number; canal_nom: string; montant_declare: Montant; document: string;
+  total_app: Montant; ecart: Montant;
+}
+export const LIBELLES_STATUT_BON: Record<StatutBon, string> = {
+  actif: 'Actif', partiellement_utilise: 'Partiellement utilisé', utilise: 'Utilisé', expire: 'Expiré', annule: 'Annulé',
+};
+export const BADGE_STATUT_BON: Record<StatutBon, string> = {
+  actif: 'badge-green', partiellement_utilise: 'badge-blue', utilise: 'badge-gray', expire: 'badge-yellow', annule: 'badge-red',
 };

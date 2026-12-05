@@ -6,13 +6,15 @@ import { ContexteService } from '../../core/contexte.service';
 import { messageErreur } from '../../core/erreurs';
 import { LIBELLES_MOYEN, LIBELLES_NATURE, MOYENS_MANUELS, Paiement, VerificationChaine } from '../../core/modeles';
 import { PaiementsService } from '../../core/paiements.service';
+import { AttestationsComponent } from './attestations.component';
+import { BonsCadeauxComponent } from './bons-cadeaux.component';
 import { DateHeurePipe, EurosPipe, depuisSaisie, versSaisie } from '../../shared/format';
 
 /** Journal des paiements (lecture seule) et saisie d'un paiement manuel ou d'une correction. */
 @Component({
   selector: 'app-encaissements',
   standalone: true,
-  imports: [FormsModule, RouterLink, EurosPipe, DateHeurePipe],
+  imports: [FormsModule, RouterLink, EurosPipe, DateHeurePipe, BonsCadeauxComponent, AttestationsComponent],
   template: `
 <div class="page">
   <div class="page-header">
@@ -109,6 +111,9 @@ import { DateHeurePipe, EurosPipe, depuisSaisie, versSaisie } from '../../shared
     }
     @if (suivante()) { <button class="btn btn-ghost plus" type="button" (click)="charger(page + 1)">Afficher plus</button> }
   </section>
+
+  <app-bons-cadeaux />
+  <app-attestations />
 </div>`,
   styles: [`
 .actions { display: flex; gap: var(--space-2); flex-wrap: wrap; }

@@ -357,3 +357,77 @@ revoir**. Ce fichier ne remplace pas `FEUILLE_DE_ROUTE.md` : il en explique les 
 - **Source « historique d'agenda » des imports (lot 6).** Elle lit les titres des RDV déjà
   importés des agendas. « Aucun agenda relié » s'affiche quand le professionnel n'a aucune
   connexion d'agenda.
+
+## D14 — Stripe, SumUp, bons cadeaux, plateformes (2026-12-05)
+
+- **Webhook Stripe : la seule route publique.**
+  - Elle est appelée par Stripe. La connexion est désignée par le jeton de l'adresse (au moins
+    43 caractères, `secrets.token_urlsafe(32)`). La signature `Stripe-Signature` est vérifiée en
+    HMAC-SHA256 avec le secret de webhook de cette connexion, avec 5 min de tolérance.
+  - Réponses :
+    - jeton inconnu, ou connexion qui n'est pas Stripe : 404, corps vide ;
+    - signature invalide : 400, rien n'est écrit ;
+    - événement déjà reçu : 200, ignoré.
+  - Le jeton n'apparaît dans aucun journal : un filtre masque `/webhooks/stripe/<jeton>` dans
+    `django.request` et `django.server` (`api/journal.py`).
+- **Événements Stripe traités.**
+  - `checkout.session.completed` (liens de paiement), `charge.succeeded`, `charge.refunded`.
+  - Les événements portant sur un même paiement ne créent qu'un Paiement : il est identifié par
+    le `payment_intent` (sinon par la charge).
+  - Un remboursement devient un paiement de signe inverse, qui corrige le paiement d'origine.
+    Celui-ci passe « remboursé » quand il est remboursé en totalité.
+- **Frais Stripe.**
+  - Ils sont lus dans la *balance transaction* de la charge. Le webhook ne la contient pas : l'app
+    la demande à Stripe si une clé d'API est réglée.
+  - Sans clé, les frais valent 0 et le paiement porte `frais_inconnus`. Le paiement est immuable,
+    ses frais ne seront pas complétés ensuite.
+  - La clé conseillée par le guide est une clé **restreinte en lecture**.
+- **Nature d'un paiement Stripe.** Elle se décide dans cet ordre :
+  1. le champ `nature` des métadonnées ;
+  2. le lien de paiement ou le produit déclaré dans la connexion (`bon_cadeau`, `acompte`,
+     `arrhes` ou `solde`) ;
+  3. sinon, une avance, de la nature par défaut du profil (arrhes par défaut). Un paiement en
+     ligne non déclaré précède le RDV.
+- **Date du rendez-vous.** Le champ personnalisé « date du rendez-vous » du lien Stripe (JJ/MM/AAAA)
+  ajoute 0,3 au score du RDV de ce jour-là. Il n'y a pas de date de création sur `RendezVous` :
+  la fenêtre d'une avance reste « 60 jours avant le début ».
+- **SumUp.**
+  - Lecture de `GET /v0.1/me/transactions/history` toutes les 15 min : seules les transactions
+    `SUCCESSFUL` de type `PAYMENT`, en nature « solde », moyen « terminal ».
+  - SumUp ne donne pas les frais transaction par transaction : ils valent 0 (`frais_inconnus`),
+    et le guide conseille de les saisir en charge.
+- **Rattrapage Stripe** (`sync_stripe`, toutes les heures). Il liste les charges depuis la
+  dernière synchro moins 1 h (2 jours la première fois). La reprise couvre 12 mois.
+- **Bons cadeaux.**
+  - Code de 8 caractères (sans 0, O, 1, I), valable 1 an par défaut, nature TVA par défaut du profil.
+  - Le PDF est produit par le générateur maison et déposé dans storage. Si storage ne répond pas,
+    le bon est enregistré avec un avertissement, et le PDF est retenté à la lecture.
+  - Une vente saisie hors Stripe crée le paiement « vente de bon cadeau » (champ `moyen_paiement`).
+  - Un bon s'utilise **à la clôture** (`bons: [{bon, montant}]`), ou par `/api/utilisations-bons/`
+    sur un RDV non clôturé. Il est déduit du reste à payer avant le rattachement des paiements.
+  - L'annulation rembourse le solde (paiement de signe inverse, rattaché à la vente s'il y en a une).
+  - Un bon « prestation » empêche de supprimer sa prestation : la contrainte de la spécification
+    rendrait le `SET_NULL` impossible.
+  - Les états « expiré » et « annulé » ne se modifient plus. La TVA d'un bon expiré suit le profil
+    (`traitement_tva_bon_expire`) : elle est lue par le bilan de TVA (lot TVA).
+- **Relevé de plateforme.**
+  - Colonnes reconnues par synonymes : date, montant (ou brut), commission, net, référence, début
+    et fin de période. Il faut au moins la date et un montant.
+  - Un versement donne un paiement : brut = brut du relevé, frais = commission. L'identifiant est
+    la référence, sinon une empreinte de (canal, date, montants) : un relevé réimporté ne crée pas
+    de doublon.
+  - La répartition propose une suggestion par RDV du canal sur la période, non encore payé
+    (clôturé compris), avec sa commission en frais. Rien n'est validé sans l'utilisateur.
+    Valider une part de versement sur un RDV clôturé est permis.
+- **Comparaison annuelle.**
+  - Encaissé de l'app = paiements de l'année portant ce canal, ou affectés à ses RDV, hors
+    ventes de bons.
+  - Écart = montant déclaré − encaissé.
+  - Une attestation n'est acceptée que pour un canal de type plateforme.
+- **Routes en plus.**
+  - `/api/utilisations-bons/` (CRUD) et `/api/evenements-webhook/` (lecture) : exigées par les
+    tests de droits.
+  - `GET /api/bons-cadeaux/{id}/pdf/` et `GET /api/attestations-plateforme/{id}/fichier/` : le
+    fichier est relu par le serveur dans storage.
+- **Diagnostic des sources.** La route `GET /api/connexions/{id}/diagnostic/` du service
+  `connexions` arrive avec le lot du diagnostic des sources.

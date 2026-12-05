@@ -59,6 +59,36 @@
                 </form>
               </td></tr>
             }
+            @if (c.adresse_webhook) {
+              <tr><td colspan="5">
+                <p class="etiquette">Adresse de webhook à coller dans Stripe</p>
+                <div class="adresse"><code class="mono">{{ c.adresse_webhook }}</code>
+                  @if (!ctx.lectureSeule()) {
+                    <button class="btn btn-ghost" type="button" (click)="copier(c.adresse_webhook)">Copier</button>
+                    <button class="btn btn-ghost" type="button" (click)="regenerer(c)">Régénérer l'adresse</button>
+                  }
+                </div>
+                <p class="etiquette">Liens de paiement et produits déclarés</p>
+                @if (liens(c).length) {
+                  <ul class="liens">@for (l of liens(c); track l[0]) {
+                    <li><span class="mono">{{ l[0] }}</span> → {{ l[1] === 'bon_cadeau' ? 'bon cadeau' : l[1] }}
+                      @if (!ctx.lectureSeule()) { <button class="btn btn-ghost" type="button" (click)="retirerLien(c, l[0])" aria-label="Retirer">✕</button> }</li>
+                  }</ul>
+                } @else { <p class="mute">Aucun : un paiement Stripe non déclaré est lu comme une avance (nature par défaut de vos réglages).</p> }
+                @if (!ctx.lectureSeule()) {
+                  <form class="edition" (ngSubmit)="declarerLien(c)">
+                    <div class="form-group"><label [for]="'l-id-' + c.id">Identifiant (plink_… ou prod_…)</label>
+                      <input [id]="'l-id-' + c.id" name="lien-id" [(ngModel)]="nouveauLien.id" /></div>
+                    <div class="form-group"><label [for]="'l-nat-' + c.id">C'est un…</label>
+                      <select [id]="'l-nat-' + c.id" name="lien-nature" [(ngModel)]="nouveauLien.nature">
+                        <option value="acompte">Acompte</option><option value="arrhes">Arrhes</option>
+                        <option value="bon_cadeau">Bon cadeau</option><option value="solde">Solde</option>
+                      </select></div>
+                    <button class="btn btn-secondary" type="submit">Déclarer</button>
+                  </form>
+                }
+              </td></tr>
+            }
             @if (agendas()[c.id]; as liste) {
               <tr><td colspan="5">
                 <p class="etiquette">Agendas à lire (cochez celui de votre activité)</p>
@@ -89,6 +119,24 @@
       </form>
     }
   </section>
+
+  @if (!ctx.lectureSeule()) {
+    <section class="card" aria-labelledby="t-releve">
+      <h2 id="t-releve" class="titre-carte">Importer un relevé de plateforme (Wecasa…)</h2>
+      <p class="mute">Un paiement « versement de plateforme » par versement, sans doublon ; la répartition sur les rendez-vous du canal est proposée dans Rapprochement.</p>
+      @if (canauxPlateforme().length) {
+        <form class="ajout" (ngSubmit)="importerReleve()">
+          <div class="form-group"><label for="rl-canal">Canal</label>
+            <select id="rl-canal" name="canal" [(ngModel)]="releve.canal">
+              @for (c of canauxPlateforme(); track c.id) { <option [ngValue]="c.id">{{ c.nom }}</option> }
+            </select></div>
+          <div class="form-group"><label for="rl-fichier">Relevé (CSV ou Excel)</label>
+            <input id="rl-fichier" name="fichier" type="file" accept=".csv,.txt,.xlsx" (change)="choisirReleve($event)" /></div>
+          <button class="btn btn-secondary" type="submit">Importer</button>
+        </form>
+      } @else { <p class="mute">Ajoutez d'abord un canal de vente de type « plateforme » (Réglages › Canaux de vente).</p> }
+    </section>
+  }
 
   <section class="card" aria-labelledby="t-regles">
     <h2 id="t-regles" class="titre-carte">Règles d'import d'agenda</h2>

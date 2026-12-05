@@ -11,3 +11,4 @@ from .taches import TacheFond  # noqa: F401
 from .rdv import LigneRdv, RendezVous, ReouvertureRdv  # noqa: F401
 from .paiements import Affectation, Annulation, Facture, Paiement, PaiementImmuable, SequenceFacture  # noqa: F401
 from .connexions import ConflitAgenda, Connexion, ExecutionSynchro, RegleImport, TraceAgenda  # noqa: F401,E402
+from .bons import AttestationPlateforme, BonCadeau, EvenementWebhook, UtilisationBon  # noqa: F401,E402

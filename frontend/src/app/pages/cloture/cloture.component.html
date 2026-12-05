@@ -57,8 +57,25 @@
           }
           @case (2) {
             <h2 class="titre-carte">3. Paiement</h2>
+            @if (bonsDispo().length) {
+              <div class="grille-paiement">
+                <div class="form-group"><label for="c-bon">Bon cadeau utilisé</label>
+                  <select id="c-bon" name="c-bon" [ngModel]="bon().id" (ngModelChange)="choisirBon($event)">
+                    <option [ngValue]="null">Aucun</option>
+                    @for (b of bonsDispo(); track b.id) {
+                      <option [ngValue]="b.id">{{ b.code }} — {{ b.beneficiaire_nom || b.acheteur_nom }} (reste {{ b.solde | euros }})</option>
+                    }
+                  </select></div>
+                @if (bon().id) {
+                  <div class="form-group"><label for="c-bon-montant">Montant utilisé (€)</label>
+                    <input id="c-bon-montant" name="c-bon-montant" inputmode="decimal" [ngModel]="bon().montant"
+                           (ngModelChange)="montantDuBon($event)" [placeholder]="montantBon().toFixed(2)" /></div>
+                }
+              </div>
+            }
             <dl class="infos">
               <dt>Avance déjà payée</dt><dd class="mono">{{ ec.avance_payee | euros }}</dd>
+              @if (bon().id) { <dt>Bon cadeau</dt><dd class="mono">{{ montantBon() | euros }}</dd> }
               <dt>Reste à payer</dt><dd class="mono">{{ reste() | euros }}</dd>
             </dl>
             <fieldset class="choix">
@@ -97,6 +114,7 @@
             <dl class="infos">
               <dt>Total TTC</dt><dd class="mono">{{ total() | euros }}</dd>
               <dt>Avance payée déduite</dt><dd class="mono">{{ ec.avance_payee | euros }}</dd>
+              @if (bon().id) { <dt>Bon cadeau</dt><dd class="mono">{{ montantBon() | euros }}</dd> }
               <dt>Payé à la clôture</dt><dd class="mono">{{ payeMaintenant() | euros }}</dd>
               <dt>Reste à payer</dt><dd class="mono">{{ Math.max(0, reste() - payeMaintenant()) | euros }}</dd>
             </dl>

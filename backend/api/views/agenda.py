@@ -1,5 +1,6 @@
 """Vues des connexions et de l'agenda : réglages de connexion, test, synchronisation, règles d'import,
 traces et conflits. Tout est réservé au professionnel (le comptable n'en voit rien)."""
+import secrets
 from rest_framework import status
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -10,7 +11,11 @@ from ..erreurs import Conflit
 from ..models import ConflitAgenda, Connexion, ExecutionSynchro, RegleImport, TraceAgenda
 from ..serializers.agenda import (ConflitAgendaSerializer, ConnexionSerializer, ExecutionSynchroSerializer,
                                   RegleImportSerializer, TraceAgendaSerializer)
+from ..serializers.agenda import adresse_webhook
 from ..services import agenda as svc
+from ..services import synchro
+from ..services.stripe import ErreurStripe
+from ..services.sumup import ErreurSumup
 from .base import AccesMixin, ProViewSet, exiger_proprietaire
 
 LECTURE = ['get', 'head', 'options']
@@ -54,10 +59,30 @@ class ConnexionViewSet(ProViewSet):
         owner = self.acces().owner_email
         if Connexion.objects.filter(owner_email=owner, type=serializer.validated_data['type']).exists():
             raise Conflit('Ce connecteur est déjà relié : modifiez la connexion existante.')
-        c = serializer.save(owner_email=owner)
-        # Première connexion d'un agenda iCal : reprise des 12 derniers mois en tâche de fond.
+        jeton = secrets.token_urlsafe(32) if serializer.validated_data['type'].slug == 'stripe' else None
+        c = serializer.save(owner_email=owner, jeton_webhook=jeton)
+        # Première connexion d'un agenda iCal, de Stripe ou de SumUp : reprise des 12 derniers mois.
         if svc.lit_agenda(c) and c.type.slug not in svc.CONNECTEURS_OAUTH and c.secret_renseigne('url_ical'):
             taches.lancer_si_libre('reprise_historique', c.pk, owner)
+        elif synchro.lit_paiements(c) and c.secret_renseigne('cle_api'):
+            taches.lancer_si_libre('reprise_historique', c.pk, owner)
+
+    def perform_update(self, serializer):
+        avait_cle = serializer.instance.secret_renseigne('cle_api')
+        c = serializer.save()
+        if synchro.lit_paiements(c) and not avait_cle and c.secret_renseigne('cle_api') and c.historique_importe_le is None:
+            taches.lancer_si_libre('reprise_historique', c.pk, c.owner_email)
+
+    @action(detail=True, methods=['post'], url_path='regenerer-jeton-webhook')
+    def regenerer_jeton_webhook(self, request, pk=None):
+        """Nouvelle adresse de webhook Stripe : l'ancienne cesse aussitôt de fonctionner."""
+        exiger_proprietaire(request)
+        c = self.get_object()
+        if c.type.slug != 'stripe':
+            raise Conflit('Seule une connexion Stripe a une adresse de webhook.')
+        c.jeton_webhook = secrets.token_urlsafe(32)
+        c.save(update_fields=['jeton_webhook'])
+        return Response({'adresse_webhook': adresse_webhook(request, c.jeton_webhook)})
 
     @action(detail=True, methods=['post'])
     def tester(self, request, pk=None):
@@ -66,7 +91,9 @@ class ConnexionViewSet(ProViewSet):
         c = self.get_object()
         reponse = {'etat': 'connectee', 'message': svc.MSG['ok']}
         try:
-            if not svc.lit_agenda(c):
+            if synchro.lit_paiements(c):
+                reponse['message'] = synchro.adaptateur(c).tester(c)
+            elif not svc.lit_agenda(c):
                 if c.type.champs_configuration and not any(c.secret_renseigne(n) for n in Connexion.SECRETS):
                     raise Conflit('Renseignez d’abord les réglages de cette connexion.')
                 reponse['message'] = 'Réglages enregistrés.'
@@ -79,6 +106,8 @@ class ConnexionViewSet(ProViewSet):
                 svc.lecteur(c)()
         except svc.ErreurAgenda as exc:
             reponse = _erreur(exc)
+        except (ErreurStripe, ErreurSumup) as exc:
+            reponse = {'etat': 'a_reconnecter' if exc.cle == 'cle_refusee' else 'erreur', 'message': exc.message}
         c.etat = reponse['etat']
         c.dernier_message_erreur = '' if c.etat == 'connectee' else reponse['message'][:255]
         c.save(update_fields=['etat', 'dernier_message_erreur'])
@@ -101,6 +130,10 @@ class ConnexionViewSet(ProViewSet):
         """Reprise des 12 derniers mois (une fois de plus, à la demande)."""
         exiger_proprietaire(request)
         c = self.get_object()
+        if synchro.lit_paiements(c):
+            t = taches.lancer_si_libre('reprise_historique', c.pk, c.owner_email)
+            return Response({'connexion': c.pk, 'etat': c.etat, 'job': str(t.pk) if t else '',
+                             'message': 'Reprise des 12 derniers mois lancée.' if t else 'Une reprise est déjà en cours.'})
         if not svc.lit_agenda(c):
             raise Conflit(svc.MSG['sans_lecture'])
         return Response(synchroniser_connexion(c, request, reprise=True))
