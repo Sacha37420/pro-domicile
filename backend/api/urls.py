@@ -2,7 +2,7 @@ from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
 from .views import MeView
-from .views import imports, paiements, rdv, socle
+from .views import agenda, imports, paiements, rdv, socle
 
 router = DefaultRouter(trailing_slash=True)
 router.include_root_view = False
@@ -26,6 +26,11 @@ router.register('annulations', paiements.AnnulationViewSet)
 router.register('factures', paiements.FactureViewSet)
 router.register('imports', imports.ImportViewSet)
 router.register('correspondances-memorisees', imports.CorrespondanceMemoriseeViewSet)
+router.register('connexions', agenda.ConnexionViewSet)
+router.register('executions-synchro', agenda.ExecutionSynchroViewSet)
+router.register('regles-import', agenda.RegleImportViewSet)
+router.register('traces-agenda', agenda.TraceAgendaViewSet)
+router.register('conflits-agenda', agenda.ConflitAgendaViewSet)
 
 urlpatterns = [
     path('me/', MeView.as_view()),
@@ -36,5 +41,6 @@ urlpatterns = [
     path('a-traiter/', paiements.ATraiterView.as_view()),
     path('reservations-payees/', paiements.ReservationsPayeesView.as_view()),
     path('exports/<str:objet>/', imports.ExportView.as_view()),
+    path('agenda/synchroniser/', agenda.AgendaSynchroniserView.as_view()),
     path('', include(router.urls)),
 ]

@@ -122,6 +122,45 @@ class RendezVousApiTests(ApiTestCase):
     def test_ignorer(self):
         self.verifier_route('POST', f'/api/rdv/{self.nouveau("a_qualifier").pk}/ignorer/', attendu=200)
 
+    def importe(self, titre='Martin Julie — Soin du visage'):
+        return f.rdv(cl=self.cl, statut='a_qualifier', source='ical', identifiant_externe=f'evt-{titre}',
+                     agenda_externe='ical', titre_externe=titre)
+
+    def test_qualifier_toujours_cree_une_regle_d_import(self):
+        from api.models import RegleImport
+        r = self.importe()
+        autre_client = f.client(nom='Durand')
+        adr = f.adresse(autre_client)
+        rep = self.pro().post(f'/api/rdv/{r.pk}/qualifier/', {'prestation': self.p.pk, 'toujours': True,
+                                                              'client': autre_client.pk, 'adresse': adr.pk},
+                              format='json')
+        self.assertEqual(rep.status_code, 200, rep.data)
+        self.assertEqual((rep.data['client'], rep.data['adresse']), (autre_client.pk, adr.pk))
+        regle = RegleImport.objects.get()
+        self.assertEqual((regle.agenda_source, regle.motif_titre, regle.action, regle.prestation_defaut_id),
+                         ('ical', 'Soin du visage', 'qualifier_avec_prestation', self.p.pk))
+
+    def test_qualifier_toujours_sans_prestation_refuse(self):
+        rep = self.pro().post(f'/api/rdv/{self.importe().pk}/qualifier/', {'toujours': True}, format='json')
+        self.assertEqual(rep.status_code, 400)
+        self.assertIn('prestation', rep.data)
+
+    def test_qualifier_avec_le_client_d_un_autre_refuse(self):
+        etranger = f.client(owner='autre@exemple.fr')
+        rep = self.pro().post(f'/api/rdv/{self.importe().pk}/qualifier/', {'client': etranger.pk}, format='json')
+        self.assertEqual(rep.status_code, 400)
+
+    def test_ignorer_toujours_cree_une_regle_d_import(self):
+        from api.models import RegleImport
+        r = self.importe('Réunion d’équipe')
+        self.assertEqual(self.pro().post(f'/api/rdv/{r.pk}/ignorer/', {'toujours': True}, format='json').status_code, 200)
+        regle = RegleImport.objects.get()
+        self.assertEqual((regle.motif_titre, regle.action), ('Réunion d’équipe', 'ignorer'))
+
+    def test_ignorer_toujours_d_un_rdv_de_l_app_refuse(self):
+        rep = self.pro().post(f'/api/rdv/{self.nouveau("a_qualifier").pk}/ignorer/', {'toujours': True}, format='json')
+        self.assertEqual(rep.status_code, 400)
+
     def test_confirmer(self):
         self.verifier_route('POST', f'/api/rdv/{self.nouveau().pk}/confirmer/', attendu=200)
 

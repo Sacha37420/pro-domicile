@@ -33,6 +33,7 @@ class RendezVous(Possede):
     source = models.CharField(max_length=10, choices=SOURCES, default='app')
     identifiant_externe = models.CharField(max_length=255, null=True, blank=True)
     agenda_externe = models.CharField(max_length=255, blank=True)
+    titre_externe = models.CharField(max_length=255, blank=True)
     code_reference = models.CharField(max_length=6, editable=False,
                                       validators=[RegexValidator(MOTIF_CODE, 'Code de référence invalide.')])
     avance_demandee = positif(default=Decimal('0'))

@@ -27,6 +27,7 @@ export const routes: Routes = [
       { path: 'imports', loadComponent: () => import('./pages/imports/imports.component').then(m => m.ImportsComponent) },
       { path: 'imports/nouveau', loadComponent: () => import('./pages/import-nouveau/import-nouveau.component').then(m => m.ImportNouveauComponent) },
       { path: 'reglages', loadComponent: () => import('./pages/reglages/reglages.component').then(m => m.ReglagesComponent) },
+      { path: 'reglages/connexions', loadComponent: () => import('./pages/connexions/connexions.component').then(m => m.ConnexionsComponent) },
       {
         path: 'admin/listes', canActivate: [adminSeulement],
         loadComponent: () => import('./pages/admin-listes/admin-listes.component').then(m => m.AdminListesComponent),

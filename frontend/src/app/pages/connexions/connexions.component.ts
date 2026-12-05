@@ -1,0 +1,200 @@
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
+import { AgendaService } from '../../core/agenda.service';
+import { ConnexionsService } from '../../core/connexions.service';
+import { ContexteService } from '../../core/contexte.service';
+import { messageErreur } from '../../core/erreurs';
+import {
+  AgendaGoogle, BADGE_ETAT_CONNEXION, ChampConfiguration, Connexion, ExecutionSynchro, LIBELLES_ETAT_CONNEXION,
+  Prestation, RegleImport, TypeConnecteur,
+} from '../../core/modeles';
+import { PrestationsService } from '../../core/prestations.service';
+import { ProfilService } from '../../core/profil.service';
+import { DateHeurePipe } from '../../shared/format';
+
+const CONNECTEURS_GOOGLE = ['google_agenda', 'zen_agenda'];
+
+/** Réglages › Connexions : sources reliées (agenda d'abord), test, synchronisation, règles d'import.
+ *  Une clé saisie n'est jamais réaffichée : seul « renseignée » l'est. */
+@Component({
+  selector: 'app-connexions',
+  standalone: true,
+  imports: [FormsModule, RouterLink, DateHeurePipe],
+  templateUrl: './connexions.component.html',
+  styleUrl: './connexions.component.scss',
+})
+export class ConnexionsComponent implements OnInit {
+  private api = inject(ConnexionsService);
+  private agendaApi = inject(AgendaService);
+  private profilApi = inject(ProfilService);
+  private prestationsApi = inject(PrestationsService);
+  protected ctx = inject(ContexteService);
+
+  protected connexions = signal<Connexion[]>([]);
+  protected connecteurs = signal<TypeConnecteur[]>([]);
+  protected regles = signal<RegleImport[]>([]);
+  protected executions = signal<ExecutionSynchro[]>([]);
+  protected prestations = signal<Prestation[]>([]);
+  protected agendas = signal<Record<number, AgendaGoogle[]>>({});
+  protected erreur = signal('');
+  protected info = signal('');
+  protected lienGoogle = signal('');
+  protected enCours = signal(false);
+  protected libEtat = LIBELLES_ETAT_CONNEXION;
+  protected badgeEtat = BADGE_ETAT_CONNEXION;
+
+  /** Ajout : connecteur choisi et valeurs saisies (jamais préremplies pour un secret). */
+  protected ajout = { type: null as number | null, valeurs: {} as Record<string, string> };
+  protected edition = signal<number | null>(null);
+  protected valeurs: Record<string, string> = {};
+  protected nouvelleRegle = { agenda_source: '*', motif_titre: '', action: 'ignorer' as RegleImport['action'], prestation_defaut: null as number | null };
+
+  protected disponibles = computed(() => {
+    const pris = new Set(this.connexions().map(c => c.type));
+    return this.connecteurs().filter(t => t.statut === 'disponible' && !pris.has(t.id) && t.slug !== 'import_fichier');
+  });
+  protected typeChoisi = computed(() => this.connecteurs().find(t => t.id === this.ajoutType()) ?? null);
+  private ajoutType = signal<number | null>(null);
+  protected agendasSources = computed(() => {
+    const s = new Set<string>(['*']);
+    this.connexions().filter(c => c.categorie === 'agenda').forEach(c => {
+      if (CONNECTEURS_GOOGLE.includes(c.type_slug)) c.agendas_selectionnes.forEach(a => s.add(a)); else s.add(c.type_slug);
+    });
+    return [...s];
+  });
+
+  ngOnInit(): void {
+    this.charger();
+    this.profilApi.listerConnecteurs().subscribe({ next: c => this.connecteurs.set(c), error: e => this.ko(e) });
+    this.prestationsApi.lister({ active: true, archivee: false }).subscribe({ next: p => this.prestations.set(p.results), error: () => {} });
+  }
+
+  charger(): void {
+    this.api.lister().subscribe({ next: p => this.connexions.set(p.results), error: e => this.ko(e) });
+    this.agendaApi.regles().subscribe({ next: p => this.regles.set(p.results), error: () => {} });
+    this.api.executions().subscribe({ next: p => this.executions.set(p.results.slice(0, 10)), error: () => {} });
+  }
+
+  private ok(m: string): void { this.info.set(m); this.erreur.set(''); }
+  private ko(e: unknown): void { this.erreur.set(messageErreur(e)); this.info.set(''); }
+
+  champs(t: TypeConnecteur | null | undefined): ChampConfiguration[] {
+    return ((t?.['champs_configuration'] as ChampConfiguration[] | undefined) ?? []).filter(c => c.type === 'secret');
+  }
+  typeDe(c: Connexion): TypeConnecteur | undefined { return this.connecteurs().find(t => t.id === c.type); }
+  estGoogle(c: Connexion): boolean { return CONNECTEURS_GOOGLE.includes(c.type_slug); }
+  nomConnexion(id: number): string { return this.connexions().find(c => c.id === id)?.type_nom ?? `n° ${id}`; }
+  renseigne(c: Connexion, cle: string): boolean { return !!(c.secrets_renseignes as Record<string, boolean>)[cle]; }
+
+  choisirType(id: number | null): void { this.ajout.type = id; this.ajoutType.set(id); this.ajout.valeurs = {}; }
+
+  private secretsSaisis(valeurs: Record<string, string>): Record<string, string> {
+    return Object.fromEntries(Object.entries(valeurs).filter(([, v]) => v && v.trim()).map(([k, v]) => [k, v.trim()]));
+  }
+
+  ajouter(): void {
+    if (!this.ajout.type) { this.erreur.set('Choisissez un connecteur.'); return; }
+    this.api.creer({ type: this.ajout.type, ...this.secretsSaisis(this.ajout.valeurs) }).subscribe({
+      next: c => {
+        this.choisirType(null);
+        this.ok(this.estGoogle(c) ? 'Connexion ajoutée : cliquez « Tester » pour relier Google et choisir vos agendas.'
+          : 'Connexion ajoutée : la reprise des 12 derniers mois est lancée en tâche de fond.');
+        this.charger();
+      },
+      error: e => this.ko(e),
+    });
+  }
+
+  ouvrirEdition(c: Connexion): void { this.edition.set(this.edition() === c.id ? null : c.id); this.valeurs = {}; }
+
+  enregistrer(c: Connexion): void {
+    const corps = this.secretsSaisis(this.valeurs);
+    if (!Object.keys(corps).length) { this.erreur.set('Saisissez la nouvelle valeur (l’ancienne n’est jamais réaffichée).'); return; }
+    this.api.modifier(c.id, corps).subscribe({
+      next: () => { this.valeurs = {}; this.edition.set(null); this.ok('Réglage enregistré.'); this.charger(); },
+      error: e => this.ko(e),
+    });
+  }
+
+  tester(c: Connexion): void {
+    this.lienGoogle.set('');
+    this.api.tester(c.id).subscribe({
+      next: r => {
+        if (r.etat === 'connectee') this.ok(r.message); else this.erreur.set(r.message);
+        if (r.connect_url) this.lienGoogle.set(r.connect_url);
+        if (r.etat === 'connectee' && this.estGoogle(c)) this.chargerAgendas(c);
+        this.charger();
+      },
+      error: e => this.ko(e),
+    });
+  }
+
+  chargerAgendas(c: Connexion): void {
+    this.api.agendas(c.id).subscribe({
+      next: r => this.agendas.update(a => ({ ...a, [c.id]: r.agendas })),
+      error: e => this.ko(e),
+    });
+  }
+
+  basculerAgenda(c: Connexion, id: string, coche: boolean): void {
+    const s = new Set(c.agendas_selectionnes);
+    if (coche) s.add(id); else s.delete(id);
+    this.api.modifier(c.id, { agendas_selectionnes: [...s] }).subscribe({
+      next: () => { this.ok('Agendas à lire enregistrés.'); this.charger(); },
+      error: e => this.ko(e),
+    });
+  }
+
+  synchroniser(): void {
+    this.enCours.set(true);
+    this.lienGoogle.set('');
+    this.agendaApi.synchroniser().subscribe({
+      next: r => {
+        this.enCours.set(false);
+        const ko = r.resultats.filter(x => x.etat === 'erreur' || x.etat === 'a_reconnecter');
+        const lien = r.resultats.find(x => x.connect_url)?.connect_url;
+        if (lien) this.lienGoogle.set(lien);
+        if (ko.length) this.erreur.set(ko.map(x => `${this.nomConnexion(x.connexion)} : ${x.message}`).join(' '));
+        else this.ok(r.resultats.map(x => `${this.nomConnexion(x.connexion)} : ${x.message}`).join(' '));
+        this.charger();
+      },
+      error: e => { this.enCours.set(false); this.ko(e); },
+    });
+  }
+
+  reprise(c: Connexion): void {
+    if (!window.confirm(`Relire les 12 derniers mois de « ${c.type_nom} » ? Les rendez-vous déjà importés ne sont pas dupliqués.`)) return;
+    this.api.reprise(c.id).subscribe({
+      next: r => { if (r.etat === 'erreur' || r.etat === 'a_reconnecter') this.erreur.set(r.message); else this.ok(r.message); this.charger(); },
+      error: e => this.ko(e),
+    });
+  }
+
+  supprimer(c: Connexion): void {
+    if (!window.confirm(`Supprimer la connexion « ${c.type_nom} » ? Les rendez-vous déjà importés restent.`)) return;
+    this.api.supprimer(c.id).subscribe({ next: () => { this.ok('Connexion supprimée.'); this.charger(); }, error: e => this.ko(e) });
+  }
+
+  // ── Règles d'import ──
+  ajouterRegle(): void {
+    const r = this.nouvelleRegle;
+    this.agendaApi.creerRegle({ ...r, prestation_defaut: r.action === 'ignorer' ? null : r.prestation_defaut }).subscribe({
+      next: () => {
+        this.nouvelleRegle = { agenda_source: '*', motif_titre: '', action: 'ignorer', prestation_defaut: null };
+        this.ok('Règle ajoutée.');
+        this.charger();
+      },
+      error: e => this.ko(e),
+    });
+  }
+
+  activerRegle(r: RegleImport, active: boolean): void {
+    this.agendaApi.modifierRegle(r.id, { active }).subscribe({ next: () => this.charger(), error: e => this.ko(e) });
+  }
+
+  supprimerRegle(r: RegleImport): void {
+    if (!window.confirm(`Supprimer la règle « ${r.motif_titre} » ?`)) return;
+    this.agendaApi.supprimerRegle(r.id).subscribe({ next: () => this.charger(), error: e => this.ko(e) });
+  }
+}

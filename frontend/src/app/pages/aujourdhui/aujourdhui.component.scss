@@ -29,3 +29,5 @@
   height: 10px; border-radius: var(--radius-full); background: var(--bg); border: 1px solid var(--border); overflow: hidden;
   span { display: block; height: 100%; background: var(--success); }
 }
+.actions-entete { display: flex; gap: var(--space-2); flex-wrap: wrap; }
+.info-msg { color: var(--text); font-size: var(--text-sm); margin-bottom: var(--space-3); a { margin-left: var(--space-2); } }

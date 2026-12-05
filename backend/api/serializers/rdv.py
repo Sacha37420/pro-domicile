@@ -82,11 +82,11 @@ class RendezVousSerializer(ProSerializer):
     class Meta:
         model = RendezVous
         fields = ['id', 'code_reference', 'debut', 'fin', 'statut', 'source', 'identifiant_externe',
-                  'agenda_externe', 'avance_demandee', 'nature_avance', 'commentaire', 'synchronise_le',
+                  'agenda_externe', 'titre_externe', 'avance_demandee', 'nature_avance', 'commentaire', 'synchronise_le',
                   'modifie_dans_app_le', 'client', 'client_nom', 'adresse', 'adresse_texte', 'canal', 'canal_nom',
                   'lignes', 'prestations', 'montant_attendu_ttc', 'avance_payee', 'commission_attendue', 'annulation']
         read_only_fields = ['code_reference', 'statut', 'source', 'identifiant_externe', 'agenda_externe',
-                            'synchronise_le', 'modifie_dans_app_le']
+                            'titre_externe', 'synchronise_le', 'modifie_dans_app_le']
         extra_kwargs = {'avance_demandee': {'required': False}}
 
     def get_annulation(self, obj):
@@ -129,6 +129,15 @@ class RendezVousSerializer(ProSerializer):
         adresse = attrs.get('adresse', getattr(self.instance, 'adresse', None))
         if adresse is not None and client is not None and adresse.client_id != client.pk:
             raise serializers.ValidationError({'adresse': 'Cette adresse n’est pas une adresse de ce client.'})
+        if self.instance is not None and self.instance.source != 'app':
+            # Règle « Agenda externe qui fait foi » : horaires, client et adresse viennent de l'agenda.
+            from ..services.agenda import agenda_fait_foi
+            changes = [c for c in ('debut', 'fin', 'client', 'adresse') if c in attrs and attrs[c] != getattr(self.instance, c)]
+            if changes and agenda_fait_foi(self.instance.owner_email):
+                raise serializers.ValidationError({changes[0]: (
+                    'Votre agenda externe fait foi (Réglages) : début, fin, client et adresse de ce rendez-vous '
+                    'se modifient dans l’agenda, puis la synchronisation les reprend. Ici, seuls les champs de '
+                    'l’app (prestations, canal, avance, commentaire) se modifient.')})
         if self.instance is not None:
             debut = attrs.get('debut', self.instance.debut)
             fin = attrs.get('fin', self.instance.fin)

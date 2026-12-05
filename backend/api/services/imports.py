@@ -226,8 +226,9 @@ def lire_modeles_metier(imp: Import) -> tuple[list[str], list[list[str]]]:
 def lire_historique_agenda(imp: Import) -> tuple[list[str], list[list[str]]]:
     """Titres d'événements revenus au moins 3 fois sur 12 mois, avec leur durée la plus fréquente."""
     depuis = timezone.now() - timedelta(days=365)
-    evenements = [e for fn in crochets.EVENEMENTS_AGENDA for e in fn(imp.owner_email, depuis)]
-    if not crochets.EVENEMENTS_AGENDA:
+    sources = [r for r in (fn(imp.owner_email, depuis) for fn in crochets.EVENEMENTS_AGENDA) if r is not None]
+    evenements = [e for r in sources for e in r]
+    if not sources:  # un point d'extension rend None quand aucun agenda n'est relié
         raise ErreurLecture('Aucun agenda relié : reliez votre agenda (Réglages › Connexions) puis relancez l’analyse.')
     par_titre: dict[str, list] = {}
     libelles: dict[str, str] = {}

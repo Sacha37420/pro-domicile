@@ -1,6 +1,7 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AccueilService } from '../../core/accueil.service';
+import { AgendaService } from '../../core/agenda.service';
 import { Accueil, BADGE_STATUT, LIBELLES_STATUT } from '../../core/modeles';
 import { messageErreur } from '../../core/erreurs';
 import { ContexteService } from '../../core/contexte.service';
@@ -20,11 +21,17 @@ import { EurosPipe, HeurePipe, JourPipe } from '../../shared/format';
       <p class="subtitle">{{ jour | jour }}</p>
     </div>
     @if (!ctx.lectureSeule()) {
-      <a class="btn btn-primary" routerLink="/agenda">Nouveau rendez-vous</a>
+      <div class="actions-entete">
+        <button class="btn btn-secondary" type="button" [disabled]="synchro()" (click)="synchroniser()">
+          {{ synchro() ? 'Synchronisation…' : 'Synchroniser l’agenda' }}</button>
+        <a class="btn btn-primary" routerLink="/agenda">Nouveau rendez-vous</a>
+      </div>
     }
   </div>
 
   @if (erreur()) { <p class="error-msg" role="alert">{{ erreur() }}</p> }
+  @if (info()) { <p class="info-msg" role="status">{{ info() }}
+    @if (lienReglages()) { <a routerLink="/reglages/connexions">Voir les connexions</a> }</p> }
   @if (!donnees() && !erreur()) { <p class="loading-msg">Chargement…</p> }
 
   @if (donnees(); as d) {
@@ -83,8 +90,29 @@ export class AujourdhuiComponent implements OnInit {
   protected jour = new Date();
   protected libelle = LIBELLES_STATUT;
   protected badge = BADGE_STATUT;
+  private agenda = inject(AgendaService);
+  protected synchro = signal(false);
+  protected info = signal('');
+  protected lienReglages = signal(false);
 
-  ngOnInit(): void {
+  ngOnInit(): void { this.charger(); }
+
+  /** Google se lit au nom de l'utilisateur, dans sa requête : la synchronisation se lance d'ici. */
+  synchroniser(): void {
+    this.synchro.set(true);
+    this.agenda.synchroniser().subscribe({
+      next: r => {
+        this.synchro.set(false);
+        const ko = r.resultats.filter(x => x.etat === 'erreur' || x.etat === 'a_reconnecter');
+        this.lienReglages.set(ko.length > 0);
+        this.info.set(ko.length ? ko.map(x => x.message).join(' ') : r.resultats.map(x => x.message).join(' '));
+        this.charger();
+      },
+      error: e => { this.synchro.set(false); this.lienReglages.set(true); this.info.set(messageErreur(e)); },
+    });
+  }
+
+  charger(): void {
     this.accueil.aujourdhui().subscribe({
       next: d => { this.donnees.set(d); this.accueil.aTraiter.set(d.a_traiter); },
       error: e => this.erreur.set(messageErreur(e)),

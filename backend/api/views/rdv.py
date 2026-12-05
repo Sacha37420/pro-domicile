@@ -9,11 +9,28 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from ..models import LigneRdv, Prestation, RendezVous, VariantePrestation
+from ..models import AdresseClient, Client, LigneRdv, Prestation, RendezVous, VariantePrestation
 from ..serializers.rdv import (LigneRdvSerializer, ReouvertureRdvSerializer, RendezVousSerializer,
                                valider_ligne_depuis)
 from ..services import rdv as svc
 from .base import AccesMixin, ProViewSet, exiger_proprietaire
+
+
+def vrai(v) -> bool:
+    return str(v).lower() in ('true', '1', 'oui', 'on')
+
+
+def regle_depuis(rdv, action, prestation=None):
+    """Règle d'import « toujours comme ça » : agenda source + titre (partie prestation) de l'événement."""
+    from ..models import RegleImport
+    from ..services.agenda import separer_titre
+    if not rdv.titre_externe:
+        raise ValidationError({'toujours': 'Ce rendez-vous ne vient pas d’un agenda : aucune règle à mémoriser.'})
+    _, motif = separer_titre(rdv.titre_externe)
+    RegleImport.objects.update_or_create(
+        owner_email=rdv.owner_email, agenda_source=rdv.agenda_externe or rdv.source,
+        motif_titre=(motif or rdv.titre_externe)[:160],
+        defaults={'action': action, 'active': True, 'prestation_defaut': prestation})
 
 
 def lire_date(valeur, nom):
@@ -110,9 +127,10 @@ class RendezVousViewSet(ProViewSet):
 
     @action(detail=True, methods=['post'])
     def qualifier(self, request, pk=None):
+        """Qualifie un RDV importé : client, adresse, prestation ; « toujours » crée une règle d'import."""
         exiger_proprietaire(request)
         rdv = self.get_object()
-        prestation = variante = None
+        prestation = variante = client = adresse = None
         owner = self.acces().owner_email
         if request.data.get('prestation') is not None:
             prestation = Prestation.objects.filter(pk=request.data['prestation'], owner_email=owner).first()
@@ -123,11 +141,36 @@ class RendezVousViewSet(ProViewSet):
                                                          prestation__owner_email=owner).first()
             if variante is None:
                 raise ValidationError({'variante': 'Variante introuvable.'})
-        return self._rendu(svc.qualifier(rdv, self.acces(), prestation, variante))
+        if request.data.get('client') is not None:
+            client = Client.objects.filter(pk=request.data['client'], owner_email=owner).first()
+            if client is None:
+                raise ValidationError({'client': 'Client introuvable.'})
+        if request.data.get('adresse') is not None:
+            adresse = AdresseClient.objects.filter(pk=request.data['adresse'], client=client or rdv.client).first()
+            if adresse is None:
+                raise ValidationError({'adresse': 'Cette adresse n’est pas une adresse de ce client.'})
+        toujours = vrai(request.data.get('toujours'))
+        if toujours and prestation is None:
+            raise ValidationError({'prestation': '« Toujours comme ça » demande une prestation à appliquer.'})
+        with transaction.atomic():
+            if client is not None or adresse is not None:
+                rdv.client = client or rdv.client
+                rdv.adresse = adresse if adresse is not None else (rdv.adresse if client is None else None)
+                rdv.save(update_fields=['client', 'adresse'])
+            rdv = svc.qualifier(rdv, self.acces(), prestation, variante)
+            if toujours:
+                regle_depuis(rdv, 'qualifier_avec_prestation', prestation)
+        return self._rendu(rdv)
 
     @action(detail=True, methods=['post'])
     def ignorer(self, request, pk=None):
-        return self._action(request, 'ignorer')
+        """Ignore un événement importé ; « toujours » crée une règle d'import."""
+        exiger_proprietaire(request)
+        with transaction.atomic():
+            rdv = svc.transition(self.get_object(), 'ignorer', self.acces(), request.data)
+            if vrai(request.data.get('toujours')):
+                regle_depuis(rdv, 'ignorer')
+        return self._rendu(rdv)
 
     @action(detail=True, methods=['post'])
     def confirmer(self, request, pk=None):

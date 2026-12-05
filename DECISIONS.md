@@ -289,3 +289,71 @@ revoir**. Ce fichier ne remplace pas `FEUILLE_DE_ROUTE.md` : il en explique les 
   seul dans la spécification).
 - **Aperçu.** Il est paginé par 100 lignes. Une ligne en doublon sans décision explicite est
   ignorée (défaut de la spécification).
+
+## D13 — Agendas : oauth-hub, iCal, résolution des clients, conflits (2026-12-05)
+
+- **Secrets des connexions.**
+  - Clé d'API, secret de webhook et URL iCal sont chiffrés en base (Fernet, clé dérivée de
+    `SECRET_KEY` par HKDF, `api/chiffrement.py`) ; aucun coffre n'existe dans le lab pour cela.
+  - L'API rend seulement `secrets_renseignes` (oui/non). Une clé saisie n'est jamais réaffichée.
+  - Conséquence : changer `SECRET_KEY` rend les secrets illisibles. Il faut alors les ressaisir.
+- **Google (et Zen Agenda via Google).**
+  - Le jeton Google est demandé à **oauth-hub** à chaque lecture, avec le jeton Keycloak de
+    l'utilisateur, et n'est jamais stocké.
+  - La lecture se fait donc **dans la requête de l'utilisateur** (D3) : bouton « Synchroniser
+    l'agenda » de l'accueil ou de Réglages › Connexions. La tâche planifiée `sync_agendas` ne
+    lit pas Google.
+  - La synchro est incrémentale (`syncToken` par agenda). Un jeton périmé déclenche une
+    relecture de 30 jours.
+  - `oauth-hub` est ajouté aux dépendances (`lab-module.json`). L'autorisation du client
+    `pro-domicile` dans oauth-hub reste une action humaine (lot 18).
+- **Planity, Treatwell, iCal.**
+  - Ces plateformes n'offrent pas d'accès direct : elles se lisent par leur lien d'abonnement
+    iCal (champ `url_ical`), ou par Google si la plateforme exporte vers Google.
+  - Lecture par le serveur, toutes les 15 min (`sync_agendas`), plus une reprise de 12 mois à la
+    création (`reprise_historique`).
+- **Protection de l'adresse iCal.** L'adresse est fournie par l'utilisateur et lue par le serveur :
+  - HTTPS seulement (`webcal://` est lu comme `https://`) ;
+  - pas d'identifiants dans l'URL ;
+  - l'hôte ne doit résoudre que vers des adresses publiques (sinon refus) ;
+  - redirections suivies à la main, chacune revérifiée, 3 au plus ;
+  - 5 Mo au plus.
+  - Aucune exception `requests` n'est journalisée ni rendue : les messages sont fixes (`MSG`).
+- **Lecture iCal.**
+  - Les événements « journée entière » sont ignorés : ce ne sont pas des RDV.
+  - Les récurrences (`RRULE`) ne sont pas développées : seule la 1re occurrence est lue. Les
+    guides conseillent un événement par RDV.
+- **Client d'un événement.**
+  - Titre « Nom Prénom — Prestation » (tiret long, ou tiret entouré d'espaces).
+  - Le client est cherché par nom (dans les deux ordres, accents ignorés), puis par email ou par
+    téléphone trouvés dans la description.
+  - Sinon, un client est créé avec la source `agenda`. Le lieu devient une adresse du client
+    (réutilisée si elle est déjà connue).
+- **Règles d'import.**
+  - Le motif est cherché **dans** le titre, accents et casse ignorés.
+  - `agenda_source` vaut l'identifiant de l'agenda Google, le connecteur iCal (`planity`…) ou
+    `*` pour tous les agendas.
+  - « Toujours comme ça » mémorise la partie « prestation » du titre, sinon le titre entier.
+- **Qualifier.**
+  - Le RDV peut aussi corriger le client et l'adresse devinés, même quand l'agenda externe fait
+    foi : c'est la qualification de l'import.
+  - « Toujours » exige une prestation.
+- **Changements venus de l'agenda.** Un événement déplacé ou supprimé est reflété avec une trace,
+  sauf dans deux cas qui créent un **conflit** :
+  1. le RDV est clôturé : il n'est jamais modifié ;
+  2. le RDV a été modifié dans l'app depuis la dernière synchro, alors que l'app fait foi et que
+     le RDV n'est plus « à qualifier ».
+  - Quand l'agenda externe fait foi, l'app ne peut plus modifier les horaires, le client ni
+    l'adresse (règle tenue au `PATCH`) : l'agenda gagne donc sans conflit.
+  - « Garder l'app » ne réécrit jamais l'agenda (pas d'écriture avant le lot 11). La version de
+    l'agenda est notée comme vue : le même conflit ne revient pas.
+- **Outlook.** Il reste « bientôt » (lot écriture d'agenda / Outlook).
+- **Routes en plus.**
+  - `GET /api/connexions/{id}/agendas/` : choisir les agendas Google à lire.
+  - `POST /api/connexions/{id}/reprise/` : relire 12 mois.
+  - `/api/executions-synchro/` et `/api/traces-agenda/` : lecture seule.
+- **Traces et conflits.** Ils ne se créent jamais par un `POST` : la synchronisation les crée
+  pour le propriétaire. Les tests de droits « création » le vérifient ainsi.
+- **Source « historique d'agenda » des imports (lot 6).** Elle lit les titres des RDV déjà
+  importés des agendas. « Aucun agenda relié » s'affiche quand le professionnel n'a aucune
+  connexion d'agenda.

@@ -1,0 +1,156 @@
+<div class="page">
+  <div class="page-header">
+    <div>
+      <a routerLink="/reglages" class="retour">‹ Réglages</a>
+      <h1>Connexions</h1>
+      <p class="subtitle">Vos agendas (et bientôt vos sources de paiement) : l'app lit, vous qualifiez.</p>
+    </div>
+    @if (!ctx.lectureSeule()) {
+      <div class="actions"><button class="btn btn-primary" type="button" [disabled]="enCours()" (click)="synchroniser()">
+        {{ enCours() ? 'Synchronisation…' : 'Synchroniser l’agenda' }}</button></div>
+    }
+  </div>
+  @if (erreur()) { <p class="error-msg bandeau" role="alert">{{ erreur() }}</p> }
+  @if (info()) { <p class="info-msg bandeau" role="status">{{ info() }}</p> }
+  @if (lienGoogle()) {
+    <p class="avertissement" role="status">Votre compte Google n'est pas (ou plus) relié.
+      <a class="btn btn-secondary" [href]="lienGoogle()" target="_blank" rel="noopener noreferrer">Relier Google</a>
+      <span class="mute">puis revenez ici et cliquez « Tester ».</span></p>
+  }
+
+  <section class="card" aria-labelledby="t-connexions">
+    <h2 id="t-connexions" class="titre-carte">Sources reliées</h2>
+    @if (!connexions().length) { <p class="empty-msg">Aucune connexion pour l'instant. Ajoutez votre agenda ci-dessous.</p> }
+    @else {
+      <table>
+        <thead><tr><th>Connecteur</th><th>État</th><th>Dernière synchro</th><th>Réglages</th><th></th></tr></thead>
+        <tbody>
+          @for (c of connexions(); track c.id) {
+            <tr>
+              <td><strong>{{ c.type_nom }}</strong></td>
+              <td><span class="badge" [class]="'badge ' + badgeEtat[c.etat]">{{ libEtat[c.etat] }}</span>
+                @if (c.dernier_message_erreur) { <br /><span class="mute">{{ c.dernier_message_erreur }}</span> }</td>
+              <td>{{ c.derniere_synchro ? (c.derniere_synchro | dateHeure) : '—' }}
+                @if (c.historique_importe_le) { <br /><span class="mute">12 mois repris le {{ c.historique_importe_le | dateHeure }}</span> }</td>
+              <td>
+                @if (estGoogle(c)) { {{ c.agendas_selectionnes.length }} agenda(s) lu(s) }
+                @for (ch of champs(typeDe(c)); track ch.cle) {
+                  <span class="nowrap">{{ ch.libelle }} : {{ renseigne(c, ch.cle) ? 'renseignée' : 'à renseigner' }}</span>
+                }
+              </td>
+              <td class="nowrap">@if (!ctx.lectureSeule()) {
+                <button class="btn btn-ghost" type="button" (click)="tester(c)">Tester</button>
+                @if (champs(typeDe(c)).length || estGoogle(c)) {
+                  <button class="btn btn-ghost" type="button" (click)="estGoogle(c) ? chargerAgendas(c) : ouvrirEdition(c)">Configurer</button>
+                }
+                <button class="btn btn-ghost" type="button" (click)="reprise(c)">Reprendre 12 mois</button>
+                <button class="btn btn-ghost" type="button" (click)="supprimer(c)" aria-label="Supprimer la connexion">✕</button>
+              }</td>
+            </tr>
+            @if (edition() === c.id) {
+              <tr><td colspan="5">
+                <form class="edition" (ngSubmit)="enregistrer(c)">
+                  @for (ch of champs(typeDe(c)); track ch.cle) {
+                    <div class="form-group"><label [for]="'e-' + ch.cle">{{ ch.libelle }}</label>
+                      <input [id]="'e-' + ch.cle" [name]="ch.cle" type="password" autocomplete="off" [(ngModel)]="valeurs[ch.cle]"
+                             [placeholder]="renseigne(c, ch.cle) ? 'Renseignée — saisissez pour remplacer' : ''" /></div>
+                  }
+                  <button class="btn btn-primary" type="submit">Enregistrer</button>
+                </form>
+              </td></tr>
+            }
+            @if (agendas()[c.id]; as liste) {
+              <tr><td colspan="5">
+                <p class="etiquette">Agendas à lire (cochez celui de votre activité)</p>
+                <div class="cases">
+                  @for (a of liste; track a.id) {
+                    <label class="case"><input type="checkbox" [checked]="c.agendas_selectionnes.includes(a.id)"
+                      (change)="basculerAgenda(c, a.id, $any($event.target).checked)" /> {{ a.nom }} @if (a.principal) { <span class="mute">(principal)</span> }</label>
+                  }
+                </div>
+              </td></tr>
+            }
+          }
+        </tbody>
+      </table>
+    }
+    @if (!ctx.lectureSeule() && disponibles().length) {
+      <form class="ajout" (ngSubmit)="ajouter()">
+        <div class="form-group"><label for="a-type">Ajouter une connexion</label>
+          <select id="a-type" name="type" [ngModel]="ajout.type" (ngModelChange)="choisirType($event)">
+            <option [ngValue]="null">— Choisir un connecteur —</option>
+            @for (t of disponibles(); track t.id) { <option [ngValue]="t.id">{{ t.nom }}</option> }
+          </select></div>
+        @for (ch of champs(typeChoisi()); track ch.cle) {
+          <div class="form-group"><label [for]="'a-' + ch.cle">{{ ch.libelle }}</label>
+            <input [id]="'a-' + ch.cle" [name]="ch.cle" type="password" autocomplete="off" [(ngModel)]="ajout.valeurs[ch.cle]" /></div>
+        }
+        <button class="btn btn-secondary" type="submit">Ajouter</button>
+      </form>
+    }
+  </section>
+
+  <section class="card" aria-labelledby="t-regles">
+    <h2 id="t-regles" class="titre-carte">Règles d'import d'agenda</h2>
+    <p class="mute">Un événement dont le titre contient le motif est ignoré, ou qualifié avec la prestation choisie. « Toujours comme ça » sur un rendez-vous importé crée une règle.</p>
+    @if (regles().length) {
+      <table>
+        <thead><tr><th>Agenda</th><th>Titre contenant</th><th>Action</th><th>Active</th><th></th></tr></thead>
+        <tbody>
+          @for (r of regles(); track r.id) {
+            <tr>
+              <td>{{ r.agenda_source === '*' ? 'Tous' : r.agenda_source }}</td>
+              <td>{{ r.motif_titre }}</td>
+              <td>{{ r.action === 'ignorer' ? 'Ignorer' : 'Qualifier : ' + (r.prestation_nom || '—') }}</td>
+              <td><input type="checkbox" class="coche" [checked]="r.active" [disabled]="ctx.lectureSeule()"
+                         (change)="activerRegle(r, $any($event.target).checked)" aria-label="Règle active" /></td>
+              <td>@if (!ctx.lectureSeule()) { <button class="btn btn-ghost" type="button" (click)="supprimerRegle(r)" aria-label="Supprimer la règle">✕</button> }</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    } @else { <p class="empty-msg">Aucune règle.</p> }
+    @if (!ctx.lectureSeule()) {
+      <form class="ajout" (ngSubmit)="ajouterRegle()">
+        <div class="form-group"><label for="r-agenda">Agenda</label>
+          <select id="r-agenda" name="agenda" [(ngModel)]="nouvelleRegle.agenda_source">
+            @for (a of agendasSources(); track a) { <option [value]="a">{{ a === '*' ? 'Tous' : a }}</option> }
+          </select></div>
+        <div class="form-group"><label for="r-motif">Titre contenant</label><input id="r-motif" name="motif" [(ngModel)]="nouvelleRegle.motif_titre" /></div>
+        <div class="form-group"><label for="r-action">Action</label>
+          <select id="r-action" name="action" [(ngModel)]="nouvelleRegle.action">
+            <option value="ignorer">Ignorer</option><option value="qualifier_avec_prestation">Qualifier avec une prestation</option>
+          </select></div>
+        @if (nouvelleRegle.action === 'qualifier_avec_prestation') {
+          <div class="form-group"><label for="r-presta">Prestation</label>
+            <select id="r-presta" name="presta" [(ngModel)]="nouvelleRegle.prestation_defaut">
+              <option [ngValue]="null">—</option>
+              @for (p of prestations(); track p.id) { <option [ngValue]="p.id">{{ p.nom }}</option> }
+            </select></div>
+        }
+        <button class="btn btn-secondary" type="submit">Ajouter la règle</button>
+      </form>
+    }
+  </section>
+
+  <section class="card" aria-labelledby="t-exec">
+    <h2 id="t-exec" class="titre-carte">Dernières synchronisations</h2>
+    @if (executions().length) {
+      <table>
+        <thead><tr><th>Début</th><th>Connexion</th><th>Type</th><th>Résultat</th></tr></thead>
+        <tbody>
+          @for (x of executions(); track x.id) {
+            <tr>
+              <td>{{ x.debut | dateHeure }}</td>
+              <td>{{ nomConnexion(x.connexion) }}</td>
+              <td>{{ x.type === 'reprise_historique' ? 'Reprise 12 mois' : 'Synchro' }}</td>
+              <td><span class="badge" [class]="x.status === 'reussie' ? 'badge-green' : x.status === 'echouee' ? 'badge-red' : 'badge-blue'">
+                {{ x.status === 'reussie' ? 'Réussie' : x.status === 'echouee' ? 'Échouée' : 'En cours ' + x.progress + ' %' }}</span>
+                <span class="mute"> {{ x.message }}</span></td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    } @else { <p class="empty-msg">Aucune synchronisation pour l'instant.</p> }
+  </section>
+</div>

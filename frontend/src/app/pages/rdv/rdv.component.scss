@@ -22,3 +22,10 @@
 .choix { border: none; padding: 0; margin: 0 0 var(--space-3); legend { font-weight: 600; margin-bottom: var(--space-2); } }
 .option { display: flex; align-items: center; gap: var(--space-2); min-height: 44px; cursor: pointer; input { width: 20px; height: 20px; } }
 .annulation { max-width: 560px; }
+.case { display: flex; align-items: center; gap: var(--space-2); min-height: 44px; font-size: var(--text-sm); input { width: 20px; height: 20px; flex-shrink: 0; } }
+.qualif { max-width: 560px; }
+.ignorer { margin-top: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--border); display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+.conflit { border-left: 4px solid var(--warning); }
+.versions { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); margin-bottom: var(--space-3);
+  .etiquette { font-weight: 600; font-size: var(--text-sm); margin-bottom: var(--space-1); } }
+@media (max-width: 899px) { .versions { grid-template-columns: 1fr; } }

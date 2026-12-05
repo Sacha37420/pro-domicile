@@ -227,3 +227,13 @@ EMAIL_BACKEND = (
     'django.core.mail.backends.smtp.EmailBackend' if EMAIL_HOST
     else 'django.core.mail.backends.console.EmailBackend'
 )
+
+# ── oauth-hub (jetons Google Agenda / Outlook, demandés au nom de l'utilisateur, jamais stockés) ──
+def _oauth_hub_par_defaut() -> str:
+    from urllib.parse import urlsplit
+    p = urlsplit(KEYCLOAK_ISSUER_URI or '')
+    return f'{p.scheme}://{p.netloc}/oauth-hub-api' if p.scheme and p.netloc else ''
+
+
+OAUTH_HUB_URL = config('OAUTH_HUB_URL', default='') or _oauth_hub_par_defaut()
+OAUTH_HUB_SLUG_GOOGLE = config('OAUTH_HUB_SLUG_GOOGLE', default='google')

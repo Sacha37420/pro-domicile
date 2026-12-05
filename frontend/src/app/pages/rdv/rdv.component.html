@@ -20,6 +20,48 @@
     </div>
   </div>
 
+  @for (c of conflits(); track c.id) {
+    <section class="card bandeau conflit" aria-labelledby="t-conflit-{{ c.id }}">
+      <h2 id="t-conflit-{{ c.id }}" class="titre-carte">Conflit avec votre agenda</h2>
+      <p class="mute">Ce rendez-vous a changé dans l'app et dans votre agenda depuis la dernière synchronisation. Rien n'a été écrasé : choisissez la version à garder.</p>
+      <div class="versions">
+        <div><p class="etiquette">Dans l'app</p>
+          <p>{{ c.version_app.debut ? (c.version_app.debut | dateHeure) : '—' }}@if (c.version_app.statut) { · {{ libelleStatut(c.version_app.statut) }} }</p></div>
+        <div><p class="etiquette">Dans l'agenda</p>
+          <p>@if (c.version_agenda.annule) { Supprimé de l'agenda } @else { {{ c.version_agenda.debut ? (c.version_agenda.debut | dateHeure) : '—' }} }
+            @if (c.version_agenda.titre) { <br /><span class="mute">{{ c.version_agenda.titre }}</span> }</p></div>
+      </div>
+      <div class="actions">
+        <button class="btn btn-secondary" type="button" (click)="resoudre(c, 'garder_app')">Garder la version de l'app</button>
+        <button class="btn btn-primary" type="button" (click)="resoudre(c, 'garder_agenda')">Garder la version de l'agenda</button>
+      </div>
+    </section>
+  }
+
+  @if (aQualifier()) {
+    <section class="card bandeau" aria-labelledby="t-qualif">
+      <h2 id="t-qualif" class="titre-carte">Rendez-vous à qualifier</h2>
+      @if (rdv()?.titre_externe) { <p class="mute">Titre dans l'agenda : <strong>{{ rdv()!.titre_externe }}</strong></p> }
+      <form class="qualif" (ngSubmit)="qualifier()">
+        <div class="form-group"><label for="q-presta">Prestation</label>
+          <select id="q-presta" name="presta" [(ngModel)]="qualif.prestation">
+            <option [ngValue]="null">— Sans prestation pour l'instant —</option>
+            @for (p of prestations(); track p.id) { <option [ngValue]="p.id">{{ p.nom }}</option> }
+          </select></div>
+        @if (rdv()?.titre_externe) {
+          <label class="case"><input type="checkbox" name="toujours" [(ngModel)]="qualif.toujours" /> Toujours comme ça pour ce titre</label>
+        }
+        <div class="actions"><button class="btn btn-primary" type="submit">Qualifier</button></div>
+      </form>
+      <div class="ignorer">
+        @if (rdv()?.titre_externe) {
+          <label class="case"><input type="checkbox" name="ignorer-toujours" [(ngModel)]="qualif.ignorerToujours" /> Ignorer aussi les prochains événements de ce titre</label>
+        }
+        <button class="btn btn-ghost" type="button" (click)="ignorer()">Ignorer cet événement</button>
+      </div>
+    </section>
+  }
+
   @if (issueADecider() && !annulationOuverte()) {
     <p class="avertissement" role="status">Rendez-vous annulé avec une avance payée : décidez de son sort.
       <button class="btn btn-secondary" type="button" (click)="ouvrirAnnulation()">Décider</button></p>

@@ -29,6 +29,6 @@ ENCAISSE_JOUR: list = []
 TOURNEE: list = []
 
 # ── Imports (lot 6) ──
-# fn(owner_email, depuis: datetime) -> list[(titre, duree_minutes, debut)] : événements des agendas reliés
+# fn(owner_email, depuis: datetime) -> list[(titre, duree_minutes, debut)] | None (None : aucun agenda relié)
 # (source d'import « historique_agenda » ; le lot agenda s'y inscrit).
 EVENEMENTS_AGENDA: list = []

@@ -28,10 +28,12 @@ export class RendezVousService {
   }
   supprimerLigne(id: number) { return this.api.delete(`lignes-rdv/${id}/`); }
 
-  qualifier(id: number, corps: { prestation?: number; variante?: number } = {}) {
+  /** Qualifie un RDV importé ; `toujours` mémorise une règle d'import (titre → prestation). */
+  qualifier(id: number, corps: { prestation?: number | null; variante?: number | null; client?: number; adresse?: number; toujours?: boolean } = {}) {
     return this.api.post<RendezVous>(`rdv/${id}/qualifier/`, corps);
   }
-  ignorer(id: number) { return this.api.post<RendezVous>(`rdv/${id}/ignorer/`); }
+  /** Ignore un événement importé ; `toujours` mémorise une règle d'import qui l'ignorera à l'avenir. */
+  ignorer(id: number, toujours = false) { return this.api.post<RendezVous>(`rdv/${id}/ignorer/`, { toujours }); }
   confirmer(id: number) { return this.api.post<RendezVous>(`rdv/${id}/confirmer/`); }
   effectuer(id: number) { return this.api.post<RendezVous>(`rdv/${id}/effectuer/`); }
   nonHonore(id: number) { return this.api.post<RendezVous>(`rdv/${id}/non-honore/`); }

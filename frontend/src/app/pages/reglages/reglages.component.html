@@ -151,7 +151,8 @@
 
   <section class="card" aria-labelledby="t-conn">
     <h2 id="t-conn" class="titre-carte">Connecteurs</h2>
-    <p class="mute">Les connexions (agenda, paiements, plateformes) se branchent ici au fur et à mesure de leur disponibilité.</p>
+    <p class="mute">Les connexions (agenda, paiements, plateformes) se branchent au fur et à mesure de leur disponibilité.</p>
+    @if (!ctx.lectureSeule()) { <p><a class="btn btn-secondary" routerLink="/reglages/connexions">Gérer mes connexions</a></p> }
     <ul class="connecteurs">
       @for (c of connecteurs(); track c.id) {
         <li>

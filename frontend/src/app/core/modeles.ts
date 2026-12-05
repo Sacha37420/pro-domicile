@@ -66,7 +66,7 @@ export interface LigneRdv {
 }
 export interface Avertissement { type: string; message: string; rdv?: { id: number; code_reference: string; debut: string }[]; }
 export interface RendezVous {
-  id: number; code_reference: string; debut: string; fin: string; statut: StatutRdv; source: string;
+  id: number; code_reference: string; debut: string; fin: string; statut: StatutRdv; source: string; titre_externe?: string;
   avance_demandee: Montant; nature_avance: string; commentaire?: string; client: number; client_nom: string;
   adresse: number | null; adresse_texte: string; canal: number | null; canal_nom: string | null; lignes: LigneRdv[];
   montant_attendu_ttc: Montant; avance_payee: Montant; commission_attendue: Montant; avertissements?: Avertissement[];
@@ -196,4 +196,40 @@ export const LIBELLES_SOURCE: Record<string, string> = {
 export const LIBELLES_OBJET: Record<ObjetImport, string> = { prestations: 'Prestations', clients: 'Clients', articles: 'Articles' };
 export const LIBELLES_STATUT_IMPORT: Record<string, string> = {
   depose: 'Déposé', analyse: 'En analyse', a_valider: 'À valider', applique: 'Appliqué', annule: 'Annulé',
+};
+
+// ── Connexions et agenda (lot 7) ─────────────────────────────────────────────
+export type EtatConnexion = 'non_connectee' | 'connectee' | 'erreur' | 'a_reconnecter';
+export interface ChampConfiguration { cle: string; libelle: string; type: 'secret' | 'agendas' | 'agenda' | string; }
+/** Une connexion : les secrets ne sont jamais relus, seul « renseigné » est rendu. */
+export interface Connexion {
+  id: number; type: number; type_slug: string; type_nom: string; categorie: string; etat: EtatConnexion;
+  derniere_synchro: string | null; historique_importe_le: string | null; dernier_message_erreur: string;
+  agendas_selectionnes: string[]; agenda_ecriture: string; liens_stripe_declares: Record<string, unknown>;
+  secrets_renseignes: Record<'cle_api' | 'secret_webhook' | 'url_ical', boolean>;
+}
+export interface ResultatTest { etat: EtatConnexion; message: string; connect_url?: string; }
+export interface AgendaGoogle { id: string; nom: string; principal: boolean; }
+export interface ExecutionSynchro {
+  id: number; connexion: number; type: string; debut: string; fin: string | null; status: 'en_cours' | 'reussie' | 'echouee';
+  progress: number; nombre_importes: number; message: string;
+}
+export interface ResultatSynchro {
+  job: string;
+  resultats: { connexion: number; etat: EtatConnexion; message: string; job?: string; execution?: number; connect_url?: string }[];
+}
+export interface RegleImport {
+  id: number; agenda_source: string; motif_titre: string; action: 'ignorer' | 'qualifier_avec_prestation'; active: boolean;
+  prestation_defaut: number | null; prestation_nom: string | null;
+}
+export interface VersionAgenda { debut?: string | null; fin?: string | null; statut?: string; client?: string; adresse?: string; titre?: string; lieu?: string; annule?: boolean; }
+export interface ConflitAgenda {
+  id: number; rendez_vous: number; client_nom: string; detecte_le: string; version_app: VersionAgenda;
+  version_agenda: VersionAgenda; choix: '' | 'garder_app' | 'garder_agenda'; resolu_le: string | null;
+}
+export const LIBELLES_ETAT_CONNEXION: Record<EtatConnexion, string> = {
+  non_connectee: 'Non connectée', connectee: 'Connectée', erreur: 'En erreur', a_reconnecter: 'À reconnecter',
+};
+export const BADGE_ETAT_CONNEXION: Record<EtatConnexion, string> = {
+  non_connectee: 'badge-gray', connectee: 'badge-green', erreur: 'badge-red', a_reconnecter: 'badge-yellow',
 };

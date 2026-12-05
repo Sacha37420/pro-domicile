@@ -1,5 +1,6 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import { ProfilService } from '../../core/profil.service';
 import { PrestationsService } from '../../core/prestations.service';
@@ -15,11 +16,11 @@ export const MODULES: { cle: string; libelle: string }[] = [
   { cle: 'avances', libelle: 'Avances (arrhes, acomptes)' },
 ];
 
-/** Réglages. Connexions et clés de connexion arrivent avec leurs connecteurs (lots 6, 14, 16). */
+/** Réglages. Les connexions (agenda, paiements) ont leur page : Réglages › Connexions. */
 @Component({
   selector: 'app-reglages',
   standalone: true,
-  imports: [FormsModule, DateHeurePipe],
+  imports: [FormsModule, RouterLink, DateHeurePipe],
   templateUrl: './reglages.component.html',
   styleUrl: './reglages.component.scss',
 })

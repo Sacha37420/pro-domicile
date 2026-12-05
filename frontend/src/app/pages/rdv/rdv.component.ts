@@ -8,8 +8,9 @@ import { PrestationsService } from '../../core/prestations.service';
 import { ContexteService } from '../../core/contexte.service';
 import { messageErreur } from '../../core/erreurs';
 import { PaiementsService } from '../../core/paiements.service';
+import { AgendaService } from '../../core/agenda.service';
 import {
-  AnnulationProposee, Avertissement, BADGE_STATUT, LIBELLES_ISSUE, LIBELLES_STATUT, Prestation, RendezVous, ReouvertureRdv, StatutRdv, VariantePrestation,
+  AnnulationProposee, Avertissement, BADGE_STATUT, ConflitAgenda, LIBELLES_ISSUE, LIBELLES_STATUT, Prestation, RendezVous, ReouvertureRdv, StatutRdv, VariantePrestation,
 } from '../../core/modeles';
 import { DateHeurePipe, EurosPipe, depuisSaisie, versSaisie } from '../../shared/format';
 
@@ -17,8 +18,6 @@ interface Action { nom: string; libelle: string; depuis: StatutRdv[]; style: str
 
 /** Actions du cycle de vie, dans l'ordre d'affichage (le serveur vérifie l'état de départ). */
 const ACTIONS: Action[] = [
-  { nom: 'qualifier', libelle: 'Qualifier', depuis: ['a_qualifier'], style: 'btn-primary' },
-  { nom: 'ignorer', libelle: 'Ignorer', depuis: ['a_qualifier'], style: 'btn-ghost' },
   { nom: 'confirmer', libelle: 'Confirmer', depuis: ['prevu'], style: 'btn-primary' },
   { nom: 'effectuer', libelle: 'Marquer effectué', depuis: ['confirme'], style: 'btn-secondary' },
   { nom: 'non-honore', libelle: 'Non honoré', depuis: ['prevu', 'confirme'], style: 'btn-ghost',
@@ -58,6 +57,10 @@ export class RdvComponent implements OnInit {
   protected annulationOuverte = signal(false);
   protected proposee = signal<AnnulationProposee | null>(null);
   protected annul = { initiative: 'client' as 'client' | 'pro', issue_avance: '', nouveau_rdv: '', motif: '' };
+  private agendaApi = inject(AgendaService);
+  protected conflits = signal<ConflitAgenda[]>([]);
+  protected qualif = { prestation: null as number | null, toujours: false, ignorerToujours: false };
+  protected aQualifier = computed(() => this.rdv()?.statut === 'a_qualifier' && !this.ctx.lectureSeule());
   /** RDV annulé (par l'agenda) avec une avance payée et sans décision : le sort de l'avance reste à choisir. */
   protected issueADecider = computed(() => {
     const r = this.rdv();
@@ -90,6 +93,33 @@ export class RdvComponent implements OnInit {
       error: e => this.erreur.set(messageErreur(e)),
     });
     this.api.reouvertures(this.id).subscribe({ next: r => this.reouvertures.set(r), error: () => {} });
+    if (!this.ctx.lectureSeule()) {
+      this.agendaApi.conflits({ rendez_vous: this.id }).subscribe({ next: p => this.conflits.set(p.results), error: () => {} });
+    }
+  }
+
+  /** Qualifier un RDV importé (pipeline « qualifier un RDV importé ») ; « toujours » crée la règle d'import. */
+  qualifier(): void {
+    if (this.qualif.toujours && !this.qualif.prestation) {
+      this.erreur.set('« Toujours comme ça » demande de choisir la prestation.');
+      return;
+    }
+    this.executer(this.api.qualifier(this.id, { prestation: this.qualif.prestation, toujours: this.qualif.toujours }),
+      this.qualif.toujours ? 'Rendez-vous qualifié. Les prochains rendez-vous de ce titre le seront automatiquement.' : 'Rendez-vous qualifié.',
+      r => { this.afficher(r); this.charger(); });
+  }
+
+  ignorer(): void {
+    this.executer(this.api.ignorer(this.id, this.qualif.ignorerToujours),
+      this.qualif.ignorerToujours ? 'Événement ignoré, et ceux de même titre le seront à l’avenir.' : 'Événement ignoré.',
+      r => { this.afficher(r); this.charger(); });
+  }
+
+  libelleStatut(s: string): string { return (this.libelle as Record<string, string>)[s] ?? s; }
+
+  resoudre(c: ConflitAgenda, choix: 'garder_app' | 'garder_agenda'): void {
+    this.executer(this.agendaApi.resoudre(c.id, choix),
+      choix === 'garder_app' ? 'Version de l’app gardée (l’agenda n’est pas modifié).' : 'Version de l’agenda reprise.');
   }
 
   private afficher(r: RendezVous): void {
@@ -153,7 +183,6 @@ export class RdvComponent implements OnInit {
     if (a.nom === 'annuler') { this.ouvrirAnnulation(); return; }
     if (a.confirmer && !window.confirm(a.confirmer)) return;
     const appels: Record<string, () => Observable<RendezVous>> = {
-      qualifier: () => this.api.qualifier(this.id), ignorer: () => this.api.ignorer(this.id),
       confirmer: () => this.api.confirmer(this.id), effectuer: () => this.api.effectuer(this.id),
       'non-honore': () => this.api.nonHonore(this.id), annuler: () => this.api.annuler(this.id),
     };
