@@ -1,3 +1,4 @@
+import { ExplicationComponent } from '../../shared/explication.component';
 import { Component, OnInit, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -12,7 +13,7 @@ import { EurosPipe } from '../../shared/format';
 @Component({
   selector: 'app-recette',
   standalone: true,
-  imports: [FormsModule, RouterLink, EurosPipe],
+  imports: [FormsModule, RouterLink, EurosPipe, ExplicationComponent],
   template: `
 <section class="card" aria-labelledby="t-recette">
   <h2 id="t-recette" class="titre-carte">Recette et coût de revient</h2>
@@ -58,6 +59,7 @@ import { EurosPipe } from '../../shared/format';
           @for (v of variantes(); track v.id) { <option [ngValue]="v.id">{{ v.libelle }}</option> }
         </select>
       }
+      <app-explication calcul="cout_de_revient" [ident]="prestation()" libelle="Expliquer le coût de revient" />
       <p><strong>Coût de revient : {{ c.total | euros }}</strong>
         <span class="mute">({{ c.detail.regime === 'franchise_tva' ? 'franchise de TVA : la TVA d’achat est un coût' : 'régime réel : TVA déductible exclue' }})</span></p>
       <ul>

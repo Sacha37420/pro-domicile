@@ -145,7 +145,7 @@ class ClientViewSet(ProViewSet):
     @action(detail=True, methods=['get'])
     def synthese(self, request, pk=None):
         from ..services.paiements import synthese_client
-        return Response(synthese_client(self.get_object()))
+        return Response(synthese_client(self.get_object(), avec_risque=self.acces().est_proprietaire))
 
     @action(detail=True, methods=['get', 'post'], url_path='adresses')
     def adresses(self, request, pk=None):

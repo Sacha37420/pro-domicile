@@ -2,7 +2,7 @@ from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
 from .views import MeView
-from .views import agenda, bons, deplacements, imports, paiements, rdv, risques, socle, stock, tva
+from .views import agenda, bons, deplacements, imports, paiements, rdv, rentabilite, risques, socle, stock, tva
 
 router = DefaultRouter(trailing_slash=True)
 router.include_root_view = False
@@ -49,6 +49,7 @@ router.register('incidents', risques.IncidentViewSet)
 router.register('soirees', risques.SoireeDeclareeViewSet)
 router.register('periodes-tva', tva.PeriodeTVAViewSet)
 router.register('seuils-tva', tva.SeuilTVAViewSet)
+router.register('charges-fixes', rentabilite.ChargeFixeViewSet)
 
 urlpatterns = [
     path('me/', MeView.as_view()),
@@ -61,6 +62,9 @@ urlpatterns = [
     path('exports/<str:objet>/', imports.ExportView.as_view()),
     path('agenda/synchroniser/', agenda.AgendaSynchroniserView.as_view()),
     path('trajets/recalculer/', deplacements.RecalculerTrajetsView.as_view()),
+    path('rentabilite/', rentabilite.RentabiliteView.as_view()),
+    path('rentabilite/simulation-prix/', rentabilite.SimulationPrixView.as_view()),
+    path('explications/<str:calcul>/<str:ident>/', rentabilite.ExplicationView.as_view()),
     path('tva/seuil-franchise/', tva.SeuilFranchiseView.as_view()),
     path('inventaires/', stock.InventaireView.as_view()),
     path('rdv/<int:pk>/sorties-stock-proposees/', stock.SortiesProposeesView.as_view()),

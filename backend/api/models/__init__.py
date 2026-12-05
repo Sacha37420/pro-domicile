@@ -16,3 +16,4 @@ from .stock import Achat, Article, Fournisseur, LigneAchat, LigneRecette, Mouvem
 from .deplacements import BaremeKm, Trajet, Vehicule  # noqa: F401,E402
 from .risques import Incident, Risque, SoireeDeclaree  # noqa: F401,E402
 from .tva import PeriodeTVA, SeuilTVA  # noqa: F401,E402
+from .charges import ChargeFixe  # noqa: F401,E402

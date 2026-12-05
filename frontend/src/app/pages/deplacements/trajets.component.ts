@@ -1,3 +1,4 @@
+import { ExplicationComponent } from '../../shared/explication.component';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -14,7 +15,7 @@ function iso(d: Date): string { return d.toLocaleDateString('sv-SE'); }
 @Component({
   selector: 'app-trajets',
   standalone: true,
-  imports: [FormsModule, RouterLink, EurosPipe, DateCourtePipe, HeurePipe],
+  imports: [FormsModule, RouterLink, EurosPipe, DateCourtePipe, HeurePipe, ExplicationComponent],
   template: `
 <div class="page">
   <h1>Trajets</h1>
@@ -50,8 +51,8 @@ function iso(d: Date): string { return d.toLocaleDateString('sv-SE'); }
               <td>{{ t.methode === 'saisie' ? 'Saisi' : 'IGN' }}</td>
               <td>{{ t.de_nuit ? 'Oui' : 'Non' }}</td>
               <td>{{ t.lendemain_de_soiree ? 'Oui' : 'Non' }}</td>
-              <td class="mono">{{ t.cout_certain | euros }}</td>
-              <td class="mono">{{ t.cout_risque_attendu | euros }}</td>
+              <td class="mono">{{ t.cout_certain | euros }} <app-explication calcul="cout_trajet" [ident]="t.id" libelle="Détail" /></td>
+              <td class="mono">{{ t.cout_risque_attendu | euros }}@if (!ctx.lectureSeule()) { <app-explication calcul="cout_risque_trajet" [ident]="t.id" libelle="Détail" /> }</td>
             </tr>
           }
         </tbody>

@@ -70,6 +70,7 @@ export class AppComponent implements OnInit {
       { path: '/deplacements/vehicules', label: 'Véhicules', abbr: 'Vé' },
     ] : []),
     ...(this.risquesActif() && !this.ctx.lectureSeule() ? [{ path: '/deplacements/risques', label: 'Risques', abbr: 'Ri' }] : []),
+    { path: '/rentabilite', label: 'Rentabilité', abbr: 'Rt' },
     { path: '/tva', label: this.tvaPeriodes() ? 'TVA' : 'Seuil de franchise', abbr: 'TV' },
     { path: '/imports',     label: 'Imports et exports', abbr: 'Im' },
     { path: '/reglages',    label: 'Réglages',    abbr: 'Ré' },

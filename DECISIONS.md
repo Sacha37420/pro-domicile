@@ -686,3 +686,81 @@ revoir**. Ce fichier ne remplace pas `FEUILLE_DE_ROUTE.md` : il en explique les 
 - **Accès.** En franchise : 403 lisible sur les périodes ; module TVA désactivé : 403. Le suivi du
   seuil reste ouvert, et l'entrée de navigation devient « Seuil de franchise ». Le comptable lit
   les périodes, sans agir.
+
+## D19 — Lot 13 : charges et rentabilité
+
+- **Montants.**
+  - Au réel, tout est HT : la TVA récupérable n'est pas un coût. En franchise, tout est TTC : le
+    professionnel garde tout, et toute TVA payée est un coût.
+  - Une charge fixe se saisit au montant de la facture (TTC), et sa TVA est retirée au réel.
+- **Marge = argent.**
+  - Le temps n'est pas un coût dans la marge : il sert au taux horaire réel, marge ÷ heures
+    (RDV + trajets).
+  - Le coût d'un trajet entre donc sans sa part de temps valorisé (coût certain − minutes × coût
+    horaire). Sinon le temps serait compté deux fois.
+- **Coût de revient d'un RDV.** Matières + commission du canal + frais de paiement affectés +
+  trajets + coût de risque + part des charges fixes + cotisations à taux.
+  - Matières : sorties de stock du RDV au CUMP, plus la TVA d'achat qui reste un coût.
+  - Commission du canal : HT au réel, au taux de TVA de la commission.
+  - Trajets : sa part du retour comprise (D16).
+  - Coût de risque : professionnel seulement.
+  - Part des charges fixes : charges du mois × (minutes du RDV + trajets) ÷ minutes de tous les
+    RDV clôturés du mois.
+  - Seuls les RDV clôturés comptent.
+- **Charges ramenées au mois.**
+  - Trimestrielle ÷ 3, annuelle ÷ 12.
+  - Ponctuelle : le mois de sa date seulement, et la date est exigée.
+  - Matériel amorti : montant ÷ (années × 12), à partir du mois de `date_debut`, puis 0 à la fin
+    de l'amortissement ; sans date, toujours.
+  - Cotisations à taux : taux × CA du mois. Le taux n'est permis que pour les cotisations.
+  - Une charge exige un montant ou un taux.
+  - `date_debut` future : rien avant.
+  - La contrainte `charge_amortissement_duree` exige explicitement une durée non nulle : un CHECK
+    SQL laisse passer NULL.
+- **Amendes et risques jamais en charges.** Un libellé de charge qui évoque une amende, un PV, une
+  contravention, une fourrière ou une franchise de sinistre est refusé (400). Le message renvoie
+  aux incidents. Les risques n'apparaissent ni dans la TVA (D18) ni dans les charges.
+- **Totaux.**
+  - Marge nette = CA − coûts variables − charges fixes de tous les mois de la période − cotisations
+    à taux. Les charges d'un mois sans RDV restent dues.
+  - Seuil de rentabilité mensuel = charges fixes mensuelles moyennes ÷ (taux de marge sur coûts
+    variables − taux des cotisations). Il est aussi exprimé en RDV par mois : charges ÷ marge
+    moyenne par RDV, arrondi au-dessus.
+- **Axes.**
+  - Prestation : CA de chaque ligne ; coût et temps au prorata du CA des lignes.
+  - Client, zone (zone de l'adresse ; « inconnue » sans adresse), jour de la semaine, mois.
+  - Période par défaut : du début du mois d'il y a 12 mois à aujourd'hui. Chaque ligne liste ses
+    RDV (50 au plus), chacun avec « Expliquer la marge ».
+- **Simulateur.**
+  - Il porte sur les RDV clôturés de la période qui contiennent la prestation.
+  - Le nouveau prix TTC remplace celui de ces lignes ; la commission et les cotisations à taux
+    suivent. Le temps et les charges fixes ne bougent pas.
+  - Il n'écrit rien.
+- **`COUT_TEMPS`** (coût de revient d'une prestation, laissé ouvert au lot 9) : charges fixes des
+  12 derniers mois ÷ minutes travaillées × minutes de la prestation. Rien tant qu'il n'y a ni
+  charge ni RDV clôturé.
+- **Fiche client.** La marge provisoire (D11) devient la somme des marges des RDV clôturés du
+  client.
+- **Explications** (`/api/explications/{calcul}/{id}/`).
+  - Calculs expliqués, par objet :
+    - RDV : `cout_de_revient_rdv`, `marge_rdv`, `reste_a_payer` ;
+    - trajet : `cout_trajet`, `cout_risque_trajet` ;
+    - période de TVA : `tva_periode` ;
+    - année : `ca_annuel_vs_seuil` ;
+    - prestation : `cout_matiere_prestation`, `cout_de_revient` ;
+    - article : `cump_ht`, `quantite_en_stock` ;
+    - bon : `solde_restant_bon` ;
+    - mois `AAAAMM` : `charges_fixes_mensuelles`, `taux_horaire_reel`, `seuil_de_rentabilite`,
+      `risque_mensuel`.
+  - Non couverts, car leur réponse porte déjà sa raison : `dans_delai_sans_frais`,
+    `ecart_attestation`, `recalibrage_risque` (rendu à la déclaration d'incident),
+    `diagnostic_connexion`, `simulation_prix`.
+  - Un calcul inconnu ou l'objet d'un autre professionnel : 404. Les calculs de risque sont fermés
+    au comptable (404).
+  - Les termes de `marge_rdv` et `cout_de_revient_rdv` retombent sur le total (testé).
+- **Comptable.** Il lit les charges, la rentabilité (sans coûts de risque, `avec_risque: false`)
+  et les explications non liées au risque. Il n'écrit rien.
+- **Graphique « Marge par axe ».** Une seule série (la marge), en barres horizontales du jeton
+  `--accent`. Une marge négative part d'un zéro central, en `--text-mute`. Pas de légende (une
+  seule série), une valeur au bout de chaque barre, et une info-bulle (CA, coût, marge %) au
+  survol et au focus. Le tableau « Détail » sert de vue tabulaire.

@@ -542,23 +542,24 @@ def annulations_sans_issue(owner_email, profil):
 
 
 # ── Synthèse client ──────────────────────────────────────────────────────────
-def synthese_client(client) -> dict:
-    from .rdv import commission_attendue, montant_attendu, reste_a_payer
+def synthese_client(client, avec_risque=True) -> dict:
+    from . import rentabilite
+    from .rdv import montant_attendu, reste_a_payer
     rdvs = list(client.rendez_vous.prefetch_related('lignes').select_related('canal').order_by('-debut'))
     clotures = [r for r in rdvs if r.statut == 'cloture']
     ca = sum((montant_attendu(r) for r in clotures), ZERO)
-    commissions = sum((commission_attendue(r) for r in clotures), ZERO)
-    frais = (Affectation.objects.filter(rendez_vous__in=clotures, validee=True).aggregate(s=Sum('frais_affectes'))['s']
-             or ZERO)
+    ctx = rentabilite.Contexte(client.owner_email, avec_risque)
+    marge = sum((rentabilite.bilan_rdv(r, ctx)['marge'] for r in clotures), ZERO)
     impayes = sum((reste_a_payer(r) for r in rdvs if r.statut in ('effectue', 'cloture')), ZERO)
     par_statut: dict[str, int] = {}
     for r in rdvs:
         par_statut[r.statut] = par_statut.get(r.statut, 0) + 1
     return {
-        'ca': arrondi(ca), 'marge': arrondi(ca - commissions - frais), 'impayes': arrondi(impayes),
+        'ca': arrondi(ca), 'marge': arrondi(marge), 'impayes': arrondi(impayes),
         'rdv': {'total': len(rdvs), 'par_statut': par_statut,
                 'derniers': [{'id': r.pk, 'debut': r.debut, 'statut': r.statut, 'code_reference': r.code_reference,
                               'montant_attendu_ttc': montant_attendu(r)} for r in rdvs[:10]]},
-        'detail_marge': 'CA des RDV clôturés − commissions des canaux − frais de paiement affectés '
-                        '(le coût matière et le temps s’ajoutent avec la rentabilité).',
+        'detail_marge': ('Somme des marges des RDV clôturés (CA HT au réel, TTC en franchise − coût de revient : '
+                         'matières, commission, frais, trajets, risque, part des charges fixes) ; détail de chaque RDV '
+                         'dans « Expliquer » (marge_rdv).'),
     }

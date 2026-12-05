@@ -6,6 +6,7 @@ import { messageErreur } from '../../core/erreurs';
 import { ElementTVA, LIBELLES_NATURE_ACTIVITE, LIBELLES_STATUT_PERIODE_TVA, PeriodeTVA, SuiviSeuil } from '../../core/modeles';
 import { TvaService } from '../../core/tva.service';
 import { DateCourtePipe, DateHeurePipe, EurosPipe } from '../../shared/format';
+import { ExplicationComponent } from '../../shared/explication.component';
 import { STYLES_PAGES } from '../../shared/styles-pages';
 
 /** TVA : suivi du seuil de franchise (toujours), périodes et cases à reporter (au réel seulement :
@@ -13,7 +14,7 @@ import { STYLES_PAGES } from '../../shared/styles-pages';
 @Component({
   selector: 'app-tva',
   standalone: true,
-  imports: [FormsModule, EurosPipe, DateCourtePipe, DateHeurePipe],
+  imports: [FormsModule, EurosPipe, DateCourtePipe, DateHeurePipe, ExplicationComponent],
   template: `
 <div class="page">
   <h1>TVA</h1>
@@ -91,6 +92,7 @@ import { STYLES_PAGES } from '../../shared/styles-pages';
         </div>
         <p class="mute">{{ p.instantane_calcul?.avertissement || 'Montants à reporter sur votre déclaration : l’app ne dépose rien auprès de l’administration.' }}</p>
         @if (p.mention) { <p class="warning-msg" role="status">{{ p.mention }}</p> }
+        @if (p.statut !== 'ouverte') { <app-explication calcul="tva_periode" [ident]="p.id" libelle="Expliquer le montant dû" /> }
         @if (p.statut === 'ouverte') { <p class="empty-msg">Période pas encore calculée.</p> }
         @else {
           <dl class="resume">

@@ -284,6 +284,7 @@ def deplacement_du_rdv(rdv: RendezVous) -> dict:
     km = sum((t.km for t in aller if t.rdv_arrivee_id == rdv.pk), ZERO)
     certain = sum((t.cout_certain for t in aller if t.rdv_arrivee_id == rdv.pk), ZERO)
     risque = sum((t.cout_risque_attendu for t in aller if t.rdv_arrivee_id == rdv.pk), ZERO)
+    minutes = Decimal(sum((t.duree_minutes for t in aller if t.rdv_arrivee_id == rdv.pk), 0))
     if retour and any(t.rdv_arrivee_id == rdv.pk for t in aller):
         profil = ProfilPro.objects.filter(owner_email=rdv.owner_email).first()
         methode = profil.methode_repartition_retour if profil else 'prorata'
@@ -297,7 +298,9 @@ def deplacement_du_rdv(rdv: RendezVous) -> dict:
             km += t.km * part
             certain += t.cout_certain * part
             risque += t.cout_risque_attendu * part
-    return {'km': arrondi(km), 'cout_certain': arrondi(certain), 'cout_risque_attendu': arrondi(risque)}
+            minutes += t.duree_minutes * part
+    return {'km': arrondi(km), 'cout_certain': arrondi(certain), 'cout_risque_attendu': arrondi(risque),
+            'minutes': arrondi(minutes)}
 
 
 # ── Points d'extension ───────────────────────────────────────────────────────

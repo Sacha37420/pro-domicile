@@ -392,3 +392,44 @@ export interface SuiviSeuil {
   absent: boolean; seuil: Montant | null; seuil_majore: Montant | null; source: string; pourcentage: Montant | null;
   alerte: boolean; depasse: boolean; message: string;
 }
+
+// ── Charges et rentabilité (lot 13) ──
+export type CategorieCharge = 'assurance' | 'telephone' | 'logiciel' | 'cotisations' | 'formation' | 'loyer' | 'materiel_amorti' | 'autre';
+export const LIBELLES_CATEGORIE_CHARGE: Record<CategorieCharge, string> = {
+  assurance: 'Assurance', telephone: 'Téléphone', logiciel: 'Logiciel', cotisations: 'Cotisations',
+  formation: 'Formation', loyer: 'Loyer', materiel_amorti: 'Matériel amorti', autre: 'Autre',
+};
+export type PeriodiciteCharge = 'mensuelle' | 'trimestrielle' | 'annuelle' | 'ponctuelle';
+export const LIBELLES_PERIODICITE_CHARGE: Record<PeriodiciteCharge, string> = {
+  mensuelle: 'Mensuelle', trimestrielle: 'Trimestrielle', annuelle: 'Annuelle', ponctuelle: 'Ponctuelle',
+};
+export interface ChargeFixe {
+  id: number; libelle: string; categorie: CategorieCharge; montant: Montant | null; taux_ca_pct: Montant | null;
+  periodicite: PeriodiciteCharge; taux_tva: string; active: boolean; duree_amortissement_annees: number | null;
+  date_debut: string | null;
+}
+export type AxeRentabilite = 'prestation' | 'client' | 'zone' | 'jour_semaine' | 'mois';
+export const LIBELLES_AXE: Record<AxeRentabilite, string> = {
+  prestation: 'Prestation', client: 'Client', zone: 'Zone', jour_semaine: 'Jour de la semaine', mois: 'Mois',
+};
+export interface LigneRentabilite {
+  cle: string; libelle: string; rdv: number; ca: Montant; cout: Montant; marge: Montant; marge_pct: Montant | null;
+  minutes: Montant; taux_horaire_reel: Montant | null;
+  rdvs: { id: number; code_reference: string; debut: string; ca: Montant; marge: Montant }[];
+}
+export interface TotauxRentabilite {
+  rdv: number; ca: Montant; couts_variables: Montant; charges_fixes: Montant; charges_absorbees: Montant;
+  cotisations: Montant; marge_nette: Montant; heures: Montant; taux_horaire_reel: Montant | null;
+  charges_fixes_mensuelles: Montant; taux_marge_sur_couts_variables_pct: Montant | null;
+  seuil_de_rentabilite_mensuel: Montant | null; seuil_en_rdv_par_mois: number | null;
+}
+export interface Rentabilite {
+  axe: AxeRentabilite; du: string; au: string; regime: string; montants: 'HT' | 'TTC'; avec_risque: boolean;
+  lignes: LigneRentabilite[]; totaux: TotauxRentabilite;
+}
+export interface SimulationPrix {
+  prestation: number; prix_actuel: Montant; nouveau_prix: Montant; rdv: number; du: string; au: string;
+  ca_actuel: Montant; ca_simule: Montant; marge_actuelle: Montant; marge_simulee: Montant; ecart: Montant; note: string;
+}
+export interface TermeExplication { libelle: string; valeur: Montant | number | string; source: string; formule?: string; }
+export interface Explication { calcul: string; id: string; total: Montant | null; formule: string; termes: TermeExplication[]; unite?: string; }
