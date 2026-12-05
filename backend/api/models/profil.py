@@ -74,6 +74,9 @@ class ProfilPro(Possede):
     heure_debut_nuit = models.PositiveIntegerField(default=21, validators=[MaxValueValidator(23)])
     heure_fin_nuit = models.PositiveIntegerField(default=6, validators=[MaxValueValidator(23)])
     alerte_seuil_franchise_pct = pourcentage(default=Decimal('90'))
+    nature_activite_tva = models.CharField(max_length=20, default='prestations_services',
+                                           choices=[('prestations_services', 'Prestations de services'),
+                                                    ('ventes', 'Ventes de marchandises')])
     metier_principal = models.ForeignKey(Metier, on_delete=models.PROTECT, null=True, blank=True,
                                          related_name='profils_principaux')
     metiers_secondaires = models.ManyToManyField(Metier, blank=True, related_name='profils_secondaires')

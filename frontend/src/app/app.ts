@@ -46,6 +46,8 @@ export class AppComponent implements OnInit {
   protected stockActif = signal(true);
   protected deplacementsActif = signal(true);
   protected risquesActif = signal(true);
+  /** En franchise (ou module TVA désactivé), l'entrée devient « Seuil de franchise » : seul le suivi reste. */
+  protected tvaPeriodes = signal(false);
 
   readonly navItems = computed<NavItem[]>(() => [
     { path: '/aujourdhui',  label: "Aujourd'hui", abbr: 'Au' },
@@ -68,6 +70,7 @@ export class AppComponent implements OnInit {
       { path: '/deplacements/vehicules', label: 'Véhicules', abbr: 'Vé' },
     ] : []),
     ...(this.risquesActif() && !this.ctx.lectureSeule() ? [{ path: '/deplacements/risques', label: 'Risques', abbr: 'Ri' }] : []),
+    { path: '/tva', label: this.tvaPeriodes() ? 'TVA' : 'Seuil de franchise', abbr: 'TV' },
     { path: '/imports',     label: 'Imports et exports', abbr: 'Im' },
     { path: '/reglages',    label: 'Réglages',    abbr: 'Ré' },
     { path: '/demarrage',   label: 'Démarrage',   abbr: 'Dé' },
@@ -83,7 +86,8 @@ export class AppComponent implements OnInit {
     this.profil.lire().subscribe({
       next: p => { this.facturesActif.set(!!p.module_factures_actif); this.stockActif.set(p.modules_actives?.['stock'] !== false);
                this.deplacementsActif.set(p.modules_actives?.['deplacements'] !== false);
-               this.risquesActif.set(p.modules_actives?.['risques'] !== false); },
+               this.risquesActif.set(p.modules_actives?.['risques'] !== false);
+               this.tvaPeriodes.set(p.regime_fiscal !== 'franchise_tva' && p.modules_actives?.['tva'] !== false); },
       error: () => {},
     });
   }

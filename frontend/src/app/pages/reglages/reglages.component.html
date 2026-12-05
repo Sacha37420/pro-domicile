@@ -44,6 +44,10 @@
               <select id="g-perio" name="perio" [(ngModel)]="form.periodicite_declaration">
                 <option value="">—</option><option value="mensuelle">Mensuelle</option><option value="trimestrielle">Trimestrielle</option><option value="annuelle">Annuelle</option>
               </select></div>
+            <div class="form-group"><label for="g-nature">Nature d'activité (seuil de franchise)</label>
+              <select id="g-nature" name="nature" [(ngModel)]="form.nature_activite_tva">
+                <option value="prestations_services">Prestations de services</option><option value="ventes">Ventes de marchandises</option>
+              </select></div>
             <div class="form-group"><label for="g-alerte">Alerte seuil de franchise (%)</label><input id="g-alerte" name="alerte" type="number" min="0" max="100" [(ngModel)]="form.alerte_seuil_franchise_pct" /></div>
             <div class="form-group"><label for="g-cout">Valeur de votre heure (€)</label><input id="g-cout" name="cout" type="number" min="0" step="0.01" [(ngModel)]="form.cout_horaire_temps" /></div>
             <div class="form-group"><label for="g-prefixe">Préfixe des factures</label><input id="g-prefixe" name="prefixe" [(ngModel)]="form.prefixe_facture" /></div>

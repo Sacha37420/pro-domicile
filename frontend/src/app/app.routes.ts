@@ -36,6 +36,10 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/deplacements/trajets.component').then(m => m.TrajetsComponent),
       },
       {
+        path: 'tva',
+        loadComponent: () => import('./pages/tva/tva.component').then(m => m.TvaComponent),
+      },
+      {
         path: 'deplacements/risques', canActivate: [moduleActif('risques')],
         loadComponent: () => import('./pages/deplacements/risques.component').then(m => m.RisquesComponent),
       },

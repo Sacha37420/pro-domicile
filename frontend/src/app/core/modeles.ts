@@ -20,6 +20,7 @@ export interface ProfilPro {
   delai_annulation_heures: number; conditions_reservation: string; delai_relance_avance_heures: number;
   traitement_tva_avance_conservee: string; traitement_tva_bon_expire: string; bon_cadeau_nature_tva_defaut: string;
   prefixe_facture: string; heure_debut_nuit: number; heure_fin_nuit: number; alerte_seuil_franchise_pct: Montant;
+  nature_activite_tva?: string;
   metier_principal: number | null; metiers_secondaires: number[]; etape_assistant?: number;
   donnees_sante_possibles?: boolean; [k: string]: unknown;
 }
@@ -362,3 +363,32 @@ export interface RisqueMensuel {
   par_risque: { risque: number | null; libelle: string; probabilite: string; cout_attendu: Montant }[];
 }
 export interface Simulation { cout_mensuel: Montant; probabilite_mensuelle: string; par_risque: RisqueMensuel['par_risque']; trajets: number; }
+
+// ── TVA (lot 12) ──
+export type StatutPeriodeTVA = 'ouverte' | 'calculee' | 'declaree' | 'payee';
+export const LIBELLES_STATUT_PERIODE_TVA: Record<StatutPeriodeTVA, string> = {
+  ouverte: 'Ouverte', calculee: 'Calculée', declaree: 'Déclarée', payee: 'Payée',
+};
+export interface CaseTVA { case: string | null; libelle: string; montant: Montant; }
+export interface ElementTVA { date: string; libelle: string; contribution: Record<string, Montant>; correction: boolean; note: string; }
+export interface PeriodeTVA {
+  id: number; debut: string; fin: string; statut: StatutPeriodeTVA; formulaire: 'CA3' | 'CA12';
+  tva_collectee_par_taux: Record<string, { base: Montant; tva: Montant }>;
+  tva_deductible_biens_services: Montant; tva_deductible_immobilisations: Montant; tva_autoliquidee: Montant;
+  credit_reporte: Montant; montant_du: Montant; declaree_le: string | null; payee_le: string | null;
+  cases: CaseTVA[]; mention: string;
+  instantane_calcul?: { elements?: Record<string, ElementTVA>; avertissement?: string; credit?: Montant; calcule_le?: string };
+}
+export interface CalculTVA { cases: CaseTVA[]; instantane: PeriodeTVA['instantane_calcul']; montant_du: Montant; }
+export interface SeuilTVA {
+  id: number; annee: number; nature_activite: 'prestations_services' | 'ventes'; seuil_franchise: Montant;
+  seuil_majore: Montant | null; source: string; verifie_le: string | null;
+}
+export const LIBELLES_NATURE_ACTIVITE: Record<SeuilTVA['nature_activite'], string> = {
+  prestations_services: 'Prestations de services', ventes: 'Ventes de marchandises',
+};
+export interface SuiviSeuil {
+  annee: number; nature_activite: SeuilTVA['nature_activite']; ca_annee: Montant; alerte_pct: Montant; franchise: boolean;
+  absent: boolean; seuil: Montant | null; seuil_majore: Montant | null; source: string; pourcentage: Montant | null;
+  alerte: boolean; depasse: boolean; message: string;
+}

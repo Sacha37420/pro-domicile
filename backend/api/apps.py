@@ -24,3 +24,4 @@ class ApiConfig(AppConfig):
         from .services import stock  # noqa: F401
         from .services import deplacements  # noqa: F401
         from .services import risques  # noqa: F401
+        from .services import tva  # noqa: F401

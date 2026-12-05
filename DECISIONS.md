@@ -614,3 +614,75 @@ revoir**. Ce fichier ne remplace pas `FEUILLE_DE_ROUTE.md` : il en explique les 
     par storage.
 - **Accueil.** Le bouton « Soirée » déclare une soirée finie maintenant, puis recharge l'accueil.
   Le sous-titre de la tournée affiche le coût de déplacement et le coût de risque attendu.
+
+## D18 — Lot 12 : TVA
+
+- **Seuils de franchise : source officielle.**
+  - Fiche `entreprendre.service-public.gouv.fr/vosdroits/F21746` (DILA), « Vérifié le 01 janvier
+    2026 » : « Pour l'année 2026, les seuils de franchise en base de TVA française applicables
+    restent inchangés », et le seuil unique de 25 000 € de la loi de finances pour 2025 « a été
+    abandonné ».
+  - Valeurs chargées pour 2026 :
+    - prestations de services : 37 500 € (seuil), 41 250 € (seuil majoré) ;
+    - ventes : 85 000 € et 93 500 €.
+  - Le BOFiP et la page impots.gouv.fr consultés ont répondu 404 : seule la fiche service-public
+    a été lue. **À confirmer par le développeur** si une source de rang supérieur est exigée.
+  - Les seuils d'avocats et d'auteurs ne sont pas chargés (hors du cœur de cible).
+  - Chargement : migration `0019`, plus la commande `charger_seuils_tva`, idempotente : une ligne
+    corrigée par un administrateur n'est jamais remplacée.
+  - 2027 n'est pas publié : au 1er janvier, l'alerte « seuil de l'année absent » s'affichera
+    jusqu'à ce qu'un administrateur le saisisse (Listes communes).
+- **Nature d'activité.** Le cahier parle de « la nature d'activité du profil » sans champ
+  correspondant. Ajout de `ProfilPro.nature_activite_tva` (prestations de services par défaut),
+  réglable dans Réglages.
+- **CA de l'année** (suivi du seuil) : paiements encaissés de l'année civile, hors utilisations de
+  bons (la vente est déjà comptée) et hors pourboires. Les remboursements de signe négatif
+  viennent en déduction.
+- **Éléments datés et corrections.**
+  - Le calcul part d'éléments datés :
+    - part de paiement affectée et encaissée ;
+    - vente de bon à usage unique, utilisation de bon à usages multiples, bon expiré ;
+    - frais Stripe/SumUp ;
+    - achat validé.
+  - Une période figée garde dans son instantané la contribution de chaque élément.
+  - Un élément d'une période figée qui apparaît, change ou disparaît ensuite (affectation tardive,
+    paiement passé « remboursé », avance devenue hors champ) n'y est jamais recalculé. La
+    différence va sur la première période non figée qui suit, marquée « correction », avec une
+    mention.
+  - Un élément daté avant la première période existante est ignoré : il a été déclaré hors de
+    l'app.
+- **Collectée.**
+  - Ventilation par taux au prorata des lignes du RDV ; le dernier taux absorbe l'arrondi.
+  - Un RDV sans ligne chiffrée est compté au taux normal, signalé dans la décomposition.
+  - Ne comptent pas : paiements non affectés, en attente, affectations non validées, pourboires,
+    paiements « utilisation de bon » (l'`UtilisationBon` fait foi), ventes de bons à usages
+    multiples.
+  - Bon à usage unique : TVA à la vente, au taux de la prestation offerte, sinon 20 %.
+  - Bon expiré « soumis » : TVA sur le solde restant le lendemain de l'échéance. Un bon à usage
+    unique expiré ne change rien : sa TVA a été payée à la vente.
+  - Avance conservée « hors champ » (réglage du profil) : sa part sort de la TVA collectée.
+- **Déductible et autoliquidation.**
+  - Achats validés : TVA × part récupérable de chaque ligne.
+  - Immobilisations : aucun modèle n'en porte encore, donc 0 (ligne gardée pour la suite).
+  - Fournisseur hors de France : TVA due et déductible au même taux (autoliquidation).
+  - Frais Stripe/SumUp : autoliquidés au taux normal de 20 %, comme le dit le cahier (« charge
+    soumise à autoliquidation »). **À valider avec le comptable** : selon le contrat, certains
+    frais de paiement sont exonérés.
+- **Crédit.** Le crédit d'une période (déductible > brute) est reporté sur la suivante, s'il a été
+  calculé.
+- **Cases.**
+  - CA3 : repères des lignes du formulaire 3310-CA3 (08, 9B, 09, 16, 19, 20, 22, 23, 25, 28 ;
+    bases A1, A3/B2, E2).
+  - CA12 : libellés seulement, sans numéro, pour ne pas en inventer.
+  - L'app ne dépose rien et n'appelle aucun service fiscal.
+- **Périodes.**
+  - Périodicité du profil ; à défaut, mensuelle au réel normal et annuelle au réel simplifié.
+    Formulaire : CA12 si annuelle, sinon CA3.
+  - La tâche quotidienne crée la période du jour et comble les trous depuis la dernière ; elle
+    est idempotente.
+  - Une période ouverte ou calculée se modifie ou se supprime ; recalée, elle repasse
+    « ouverte ».
+  - Les périodes ne se chevauchent pas. Une période déclarée ou payée est figée : 409.
+- **Accès.** En franchise : 403 lisible sur les périodes ; module TVA désactivé : 403. Le suivi du
+  seuil reste ouvert, et l'entrée de navigation devient « Seuil de franchise ». Le comptable lit
+  les périodes, sans agir.

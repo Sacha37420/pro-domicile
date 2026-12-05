@@ -171,3 +171,20 @@ def geocoder_adresse(t):
             svc.geocoder_adresse(adresse)
     except svc.ErreurGeo as exc:
         raise ErreurLisible(str(exc))
+
+
+@tache('ouvrir_periodes_tva', every=86400)
+def ouvrir_periodes_tva(t):
+    """Chaque jour : crée la période de TVA ouverte suivante selon la périodicité de chaque profil au
+    réel (module TVA actif). Les périodes échues à calculer ou déclarer sont signalées dans « À traiter »."""
+    from ..models import ProfilPro
+    from ..services import tva as svc
+    crees, echecs = 0, 0
+    for profil in ProfilPro.objects.exclude(regime_fiscal='franchise_tva'):
+        try:
+            crees += len(svc.ouvrir_periodes(profil))
+        except Exception:  # noqa: BLE001 — une erreur d'un profil n'arrête pas les autres
+            echecs += 1
+    if echecs:
+        raise ErreurLisible(f'{echecs} profil(s) sans période de TVA ouverte : ouvrez la page TVA pour la créer.')
+    return {'periodes_creees': crees}

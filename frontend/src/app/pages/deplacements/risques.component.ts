@@ -132,7 +132,7 @@ function pct(p: string | number): string {
   styles: [STYLES_PAGES + `
 .chiffre { font-size: var(--text-lg); }
 .ajout { margin-top: var(--space-4); }
-.proposition { border: 1px solid var(--border); border-radius: var(--radius); padding: var(--space-3); margin-bottom: var(--space-4); }
+.proposition { border: 1px solid var(--border); border-radius: var(--radius-md); padding: var(--space-3); margin-bottom: var(--space-4); }
 `],
 })
 export class RisquesComponent implements OnInit {

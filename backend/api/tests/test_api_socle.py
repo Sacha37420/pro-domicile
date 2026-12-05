@@ -57,6 +57,33 @@ class ReferentielsApiTests(ApiTestCase):
         self.verifier_route('DELETE', f'/api/modeles-prestation/{self.modele.pk}/', None, 204, client=self.admin())
 
 
+    # ── Seuils de TVA (lot 12) ──
+    def seuil(self):
+        from api.models import SeuilTVA
+        return SeuilTVA.objects.create(annee=2031, seuil_franchise='40000', source='https://exemple.gouv.fr/s')
+
+    def test_get_seuils_tva(self):
+        r = self.verifier_route('GET', '/api/seuils-tva/?annee=2026')
+        self.assertEqual(r.data['count'], 2)  # chargés depuis la source officielle
+
+    def test_post_seuils_tva(self):
+        self.verifier_route('POST', '/api/seuils-tva/', {'annee': 2032, 'seuil_franchise': '41000',
+                                                         'source': 'https://exemple.gouv.fr/s'}, 201, client=self.admin())
+        self.assertEqual(self.pro().post('/api/seuils-tva/', {}, format='json').status_code, 403)
+
+    def test_get_seuil_tva(self):
+        self.verifier_route('GET', f'/api/seuils-tva/{self.seuil().pk}/')
+
+    def test_patch_seuil_tva(self):
+        s = self.seuil()
+        self.verifier_route('PATCH', f'/api/seuils-tva/{s.pk}/', {'seuil_majore': '44000'}, 200, client=self.admin())
+        self.assertEqual(self.pro().patch(f'/api/seuils-tva/{s.pk}/', {}, format='json').status_code, 403)
+
+    def test_delete_seuil_tva(self):
+        s = self.seuil()
+        self.assertEqual(self.pro().delete(f'/api/seuils-tva/{s.pk}/').status_code, 403)
+        self.verifier_route('DELETE', f'/api/seuils-tva/{s.pk}/', None, 204, client=self.admin())
+
 class ProfilApiTests(ApiTestCase):
     def test_get_profil(self):
         f.profil()
