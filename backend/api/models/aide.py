@@ -53,3 +53,23 @@ class ArticleAide(models.Model):
 
     def __str__(self):
         return self.titre
+
+
+class IllustrationAide(models.Model):
+    """Illustration d'un article d'aide. Le modèle garde le chemin ; les octets sont dans le service
+    storage du lab (espace commun de l'aide, DECISIONS.md D23)."""
+
+    TYPES = {'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif'}
+    TAILLE_MAX = 5 * 1024 * 1024
+
+    fichier = models.CharField(max_length=500, help_text='Chemin du fichier dans le service storage.')
+    legende = models.CharField(max_length=200, blank=True)
+    ordre = models.IntegerField(default=0)
+    article = models.ForeignKey(ArticleAide, on_delete=models.CASCADE, related_name='illustrations')
+
+    class Meta:
+        ordering = ['article', 'ordre', 'id']
+        constraints = [models.CheckConstraint(condition=~models.Q(fichier=''), name='illustration_fichier_requis')]
+
+    def __str__(self):
+        return self.legende or self.fichier

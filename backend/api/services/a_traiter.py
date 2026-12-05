@@ -34,9 +34,11 @@ def _quand(rdv) -> str:
 
 @fournisseur
 def rdv_a_qualifier(owner_email, profil):
+    from .aide import RAISONS
     qs = RendezVous.objects.filter(owner_email=owner_email, statut='a_qualifier').select_related('client')
     return [{'type': 'rdv_a_qualifier', 'gravite': 'attention',
-             'texte': f'Rendez-vous du {_quand(r)} à qualifier ({r.client}).', 'lien': f'/rdv/{r.pk}'}
+             'texte': f'Rendez-vous du {_quand(r)} à qualifier ({r.client}).', 'lien': f'/rdv/{r.pk}',
+             **({'aide': RAISONS['rdv_mal_titre']} if r.source != 'app' else {})}
             for r in qs]
 
 

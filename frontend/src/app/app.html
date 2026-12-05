@@ -55,6 +55,8 @@
           [title]="theme.theme() === 'dark' ? 'Thème clair' : 'Thème sombre'"
         >{{ theme.theme() === 'dark' ? '☀' : '☾' }}</button>
 
+<a class="icon-btn aide-btn" [routerLink]="aideEcran().chemin" [fragment]="aideEcran().fragment"
+           aria-label="Aide sur cet écran" title="Aide sur cet écran">?</a>
         <button class="icon-btn" type="button" (click)="logout()" aria-label="Déconnexion" title="Déconnexion">⏻</button>
       </div>
       <button
@@ -78,6 +80,8 @@
       </a>
 
       <div class="topbar-actions">
+        <a class="icon-btn aide-btn" [routerLink]="aideEcran().chemin" [fragment]="aideEcran().fragment"
+           aria-label="Aide sur cet écran" title="Aide sur cet écran">?</a>
         <button
           class="icon-btn"
           type="button"

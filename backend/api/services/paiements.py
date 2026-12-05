@@ -492,6 +492,7 @@ def reservations(owner_email: str, etat: str | None = None) -> list[dict]:
 # ── À traiter ────────────────────────────────────────────────────────────────
 @a_traiter.fournisseur
 def paiements_non_affectes(owner_email, profil):
+    from .aide import ancre_raison
     out = []
     for p in (Paiement.objects.filter(owner_email=owner_email, statut='encaisse', montant_brut__gt=0)
               .exclude(nature__in=NATURES_SANS_RDV).order_by('-date_encaissement')[:200]):
@@ -502,17 +503,19 @@ def paiements_non_affectes(owner_email, profil):
         out.append({'type': 'paiement_non_affecte', 'gravite': 'attention',
                     'texte': f'Paiement de {p.montant_brut} € du {timezone.localtime(p.date_encaissement):%d/%m} '
                              f'({p.payeur_nom or p.get_moyen_display()}) non affecté.',
-                    'lien': '/rapprochement', 'aide': 'guide-virement#problemes_frequents'})
+                    'lien': '/rapprochement', 'aide': ancre_raison(p)})
     return out
 
 
 @a_traiter.fournisseur
 def suggestions_a_valider(owner_email, profil):
+    from .aide import RAISONS
     qs = (Affectation.objects.filter(paiement__owner_email=owner_email, validee=False, rejetee_le__isnull=True)
           .select_related('paiement', 'rendez_vous__client'))
     return [{'type': 'suggestion_a_valider', 'gravite': 'attention',
              'texte': f'Paiement de {a.paiement.montant_brut} € → RDV {a.rendez_vous.code_reference} '
-                      f'({a.rendez_vous.client}) ? Score {a.score}.', 'lien': '/rapprochement'} for a in qs]
+                      f'({a.rendez_vous.client}) ? Score {a.score}.', 'lien': '/rapprochement',
+             'aide': RAISONS['plusieurs_candidats']} for a in qs]
 
 
 @a_traiter.fournisseur

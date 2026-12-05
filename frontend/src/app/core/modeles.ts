@@ -450,3 +450,41 @@ export interface DiagnosticSource {
   taux_affectation_pct: Montant; par_methode: Record<MethodeAffectation, { nombre: number; pct: Montant }>; conseil: string;
 }
 export interface DiagnosticSources { du: string; au: string; par_source: DiagnosticSource[]; }
+
+// ── Aide (lot 17) ────────────────────────────────────────────────────────────
+export type CategorieAide = 'premiers_pas' | 'connecteur' | 'comprendre_les_chiffres' | 'faq' | 'depannage';
+export const LIBELLES_CATEGORIE_AIDE: Record<CategorieAide, string> = {
+  premiers_pas: 'Premiers pas', connecteur: 'Connecteur', comprendre_les_chiffres: 'Comprendre les chiffres',
+  faq: 'FAQ', depannage: 'Dépannage',
+};
+export interface SectionAide { id: string; titre?: string; contenu: string; }
+export interface ArticleAide {
+  id: number; slug: string; titre: string; categorie: CategorieAide; sections: SectionAide[]; mots_cles: string;
+  version: number; mis_a_jour_le: string; publie: boolean; connecteur: number | null;
+}
+export interface IllustrationAide { id: number; article: string; legende: string; ordre: number; fichier: string; adresse: string; }
+export interface ArticleAideLu extends ArticleAide {
+  sommaire: { id: string; titre: string }[];
+  /** HTML rendu et assaini par le serveur (aucun HTML brut venu du texte). */
+  sections_rendues: { id: string; titre: string; html: string }[];
+  illustrations: IllustrationAide[];
+}
+export interface CarteConnecteurAide { id: number; slug: string; nom: string; categorie: string; statut: string; guide: string | null; }
+export interface AccueilAide {
+  connectes: CarteConnecteurAide[]; disponibles: CarteConnecteurAide[]; bientot: CarteConnecteurAide[];
+  articles: { categorie: CategorieAide; libelle: string; articles: { slug: string; titre: string; categorie: CategorieAide; mis_a_jour_le: string; publie: boolean }[] }[];
+  /** Préfixe de route → ancre d'aide (`slug#section`) pour le bouton « ? ». */
+  ecrans: Record<string, string>;
+}
+export type RaisonEchec = 'sans_code' | 'montant_different' | 'plusieurs_candidats' | 'payeur_inconnu' | 'hors_fenetre';
+export interface DiagnosticConnexion {
+  guide: string; paiements: number; jours: number;
+  par_methode: Record<string, { nombre: number; part: number }>;
+  echecs: Record<RaisonEchec, { nombre: number; libelle: string; aide: string }>;
+}
+
+/** `slug#section` → lien de routeur vers la page d'article et son ancre. */
+export function lienAide(ancre: string): { chemin: string; fragment?: string } {
+  const [slug, section] = ancre.split('#');
+  return { chemin: `/aide/${slug}`, fragment: section || undefined };
+}

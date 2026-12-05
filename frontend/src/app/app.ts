@@ -1,6 +1,10 @@
 import { Component, ElementRef, HostListener, OnInit, computed, inject, signal, ViewChild } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
-import { RouterOutlet, RouterLink, RouterLinkActive } from '@angular/router';
+import { NavigationEnd, Router, RouterOutlet, RouterLink, RouterLinkActive } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { filter, map } from 'rxjs';
+import { AideService } from './core/aide.service';
+import { lienAide } from './core/modeles';
 import { KeycloakService } from './core/keycloak.service';
 import { ThemeService } from './core/theme.service';
 import { ContexteService } from './core/contexte.service';
@@ -30,6 +34,19 @@ export class AppComponent implements OnInit {
   protected ctx = inject(ContexteService);
   protected accueil = inject(AccueilService);
   private profil = inject(ProfilService);
+  private router = inject(Router);
+  private aide = inject(AideService);
+  /** Table écran → ancre d'aide (servie par GET /api/aide/), pour le bouton « ? ». */
+  private ecrans = signal<Record<string, string>>({});
+  private url = toSignal(this.router.events.pipe(filter(e => e instanceof NavigationEnd), map(e => (e as NavigationEnd).urlAfterRedirects)),
+                         { initialValue: this.router.url });
+  /** Règle « Aide en contexte » : l'ancre de l'écran courant (le plus long préfixe de route gagne). */
+  protected aideEcran = computed(() => {
+    const chemin = (this.url() || '/').split(/[?#]/)[0];
+    const cle = Object.keys(this.ecrans()).filter(p => chemin === p || chemin.startsWith(p + '/'))
+      .sort((x, y) => y.length - x.length)[0];
+    return lienAide(cle ? this.ecrans()[cle] : 'les-ecrans-de-l-app#aide');
+  });
   /** Professionnels qui m'ont invitée comme comptable (partages actifs). */
   protected invitations = signal<PartageComptable[]>([]);
 
@@ -74,6 +91,7 @@ export class AppComponent implements OnInit {
     { path: '/tva', label: this.tvaPeriodes() ? 'TVA' : 'Seuil de franchise', abbr: 'TV' },
     { path: '/imports',     label: 'Imports et exports', abbr: 'Im' },
     { path: '/reglages',    label: 'Réglages',    abbr: 'Ré' },
+    { path: '/aide',        label: 'Aide',        abbr: '?' },
     { path: '/demarrage',   label: 'Démarrage',   abbr: 'Dé' },
     ...(this.ctx.estAdmin ? [{ path: '/admin/listes', label: 'Listes communes', abbr: 'Li' }] : []),
   ]);
@@ -84,6 +102,7 @@ export class AppComponent implements OnInit {
       error: () => {},
     });
     this.accueil.rafraichirCompteur();
+    this.aide.accueilEnCache().subscribe({ next: d => this.ecrans.set(d.ecrans), error: () => {} });
     this.profil.lire().subscribe({
       next: p => { this.facturesActif.set(!!p.module_factures_actif); this.stockActif.set(p.modules_actives?.['stock'] !== false);
                this.deplacementsActif.set(p.modules_actives?.['deplacements'] !== false);

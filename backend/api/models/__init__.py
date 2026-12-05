@@ -6,7 +6,7 @@ from .clients import AdresseClient, Client, FicheSante  # noqa: F401
 from .prestations import (  # noqa: F401
     CanalVente, CategoriePrestation, HistoriquePrix, Prestation, PrixCanal, VariantePrestation)
 from .imports import CorrespondanceMemorisee, Import  # noqa: F401
-from .aide import ArticleAide, TypeConnecteur  # noqa: F401
+from .aide import ArticleAide, IllustrationAide, TypeConnecteur  # noqa: F401
 from .taches import TacheFond  # noqa: F401
 from .rdv import LigneRdv, RendezVous, ReouvertureRdv  # noqa: F401
 from .paiements import (Affectation, Annulation, Facture, LienPaiement, Paiement, PaiementImmuable,  # noqa: F401

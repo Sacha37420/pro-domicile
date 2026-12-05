@@ -2,11 +2,11 @@
 from django.utils import timezone
 from rest_framework import serializers
 
-from ..models import (AdresseClient, ArticleAide, CanalVente, CategoriePrestation, Client, FicheSante,
+from ..models import (AdresseClient, ArticleAide, CanalVente, CategoriePrestation, Client, FicheSante, IllustrationAide,
                       HistoriquePrix, Metier, ModelePrestation, PartageComptable, Prestation, PrixCanal,
                       ProfilPro, TypeConnecteur, VariantePrestation)
 from ..models.clients import AVERTISSEMENT_NOTES
-from ..services.aide import defauts_guide, sections_manquantes
+from ..services.aide import MOTIF_ANCRE, article_rendu, defauts_guide, defauts_markdown, sections_manquantes
 from .base import ProSerializer
 
 
@@ -245,6 +245,12 @@ class ArticleAideSerializer(serializers.ModelSerializer):
         for s in value:
             if not isinstance(s, dict) or not str(s.get('id') or '').strip() or 'contenu' not in s:
                 raise serializers.ValidationError('Chaque section a un identifiant et un contenu.')
+            if not MOTIF_ANCRE.match(str(s['id'])):
+                raise serializers.ValidationError(f"Ancre « {s['id']} » invalide : minuscules, chiffres, - et _ seulement.")
+            # Règle « Markdown d'aide assaini » : pas de HTML brut, de script, d'attribut d'événement ni de lien dangereux.
+            defauts = defauts_markdown(f"{s.get('titre', '')}\n{s.get('contenu') or ''}")
+            if defauts:
+                raise serializers.ValidationError(f"Section « {s['id']} » : " + ' ; '.join(defauts) + '.')
             ids.append(s['id'])
         if len(ids) != len(set(ids)):
             raise serializers.ValidationError("Chaque section a un identifiant d'ancre unique dans l'article.")
@@ -272,3 +278,41 @@ class ArticleAideSerializer(serializers.ModelSerializer):
         validated_data['mis_a_jour_le'] = timezone.now()
         validated_data['version'] = instance.version + 1
         return super().update(instance, validated_data)
+
+
+class ArticleAideDetailSerializer(ArticleAideSerializer):
+    """Article lu : sommaire (ancres) et sections rendues en HTML assaini par le serveur ; illustrations."""
+    sommaire = serializers.SerializerMethodField()
+    sections_rendues = serializers.SerializerMethodField()
+    illustrations = serializers.SerializerMethodField()
+
+    class Meta(ArticleAideSerializer.Meta):
+        fields = ArticleAideSerializer.Meta.fields + ['sommaire', 'sections_rendues', 'illustrations']
+
+    def _rendu(self, obj):
+        if not hasattr(obj, '_rendu_aide'):
+            obj._rendu_aide = article_rendu(obj)
+        return obj._rendu_aide
+
+    def get_sommaire(self, obj):
+        return self._rendu(obj)['sommaire']
+
+    def get_sections_rendues(self, obj):
+        return self._rendu(obj)['sections_rendues']
+
+    def get_illustrations(self, obj):
+        return IllustrationAideSerializer(obj.illustrations.all(), many=True).data
+
+
+class IllustrationAideSerializer(serializers.ModelSerializer):
+    article = serializers.SlugRelatedField(slug_field='slug', queryset=ArticleAide.objects.all())
+    adresse = serializers.SerializerMethodField()
+
+    class Meta:
+        model = IllustrationAide
+        fields = ['id', 'article', 'legende', 'ordre', 'fichier', 'adresse']
+        read_only_fields = ['fichier']
+
+    def get_adresse(self, obj):
+        """Chemin d'API (relatif à l'API) qui sert le fichier, jeton en en-tête."""
+        return f'aide/illustrations/{obj.pk}/fichier/'

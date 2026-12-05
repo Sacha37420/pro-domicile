@@ -9,6 +9,8 @@ export const routes: Routes = [
     canActivateChild: [demarrageTermine],
     children: [
       { path: 'aujourdhui', loadComponent: () => import('./pages/aujourdhui/aujourdhui.component').then(m => m.AujourdhuiComponent) },
+      { path: 'aide', loadComponent: () => import('./pages/aide/aide.component').then(m => m.AideComponent) },
+      { path: 'aide/:slug', loadComponent: () => import('./pages/aide/article.component').then(m => m.ArticleAideComponent) },
       { path: 'agenda', loadComponent: () => import('./pages/agenda/agenda.component').then(m => m.AgendaComponent) },
       { path: 'rdv/:id', loadComponent: () => import('./pages/rdv/rdv.component').then(m => m.RdvComponent) },
       { path: 'rdv/:id/cloture', loadComponent: () => import('./pages/cloture/cloture.component').then(m => m.ClotureComponent) },

@@ -370,6 +370,12 @@ class AgendaApiTests(ApiTestCase):
 
 
 class ConnexionsApiTests(ApiTestCase):
+    def test_get_diagnostic(self):
+        c = connexion()
+        r = self.verifier_route('GET', f'/api/connexions/{c.pk}/diagnostic/')
+        for cle in ('guide', 'echecs', 'paiements', 'par_methode'):
+            self.assertIn(cle, r.data)
+
     def test_liste(self):
         connexion()
         connexion(owner=AUTRE)

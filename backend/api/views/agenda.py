@@ -126,6 +126,12 @@ class ConnexionViewSet(ProViewSet):
         except svc.ErreurAgenda as exc:
             return Response(_erreur(exc), status=status.HTTP_409_CONFLICT)
 
+    @action(detail=True, methods=['get'])
+    def diagnostic(self, request, pk=None):
+        """Règle « Diagnostic par connexion » : 30 derniers jours, calculé à chaque lecture, jamais stocké."""
+        from ..services.aide import diagnostic_connexion
+        return Response(diagnostic_connexion(self.get_object()))
+
     @action(detail=True, methods=['post'])
     def reprise(self, request, pk=None):
         """Reprise des 12 derniers mois (une fois de plus, à la demande)."""

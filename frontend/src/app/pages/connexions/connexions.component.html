@@ -44,9 +44,32 @@
                   <button class="btn btn-ghost" type="button" (click)="estGoogle(c) ? chargerAgendas(c) : ouvrirEdition(c)">Configurer</button>
                 }
                 <button class="btn btn-ghost" type="button" (click)="reprise(c)">Reprendre 12 mois</button>
+                <button class="btn btn-ghost" type="button" (click)="basculerDiagnostic(c)" [attr.aria-expanded]="!!diagnostics()[c.id]">Diagnostic</button>
                 <button class="btn btn-ghost" type="button" (click)="supprimer(c)" aria-label="Supprimer la connexion">✕</button>
               }</td>
             </tr>
+            @if (diagnostics()[c.id]; as d) {
+              <tr><td colspan="5">
+                <p class="etiquette">Diagnostic sur {{ d.jours }} jours — {{ d.paiements }} paiement(s)
+                  · <a [routerLink]="['/aide', d.guide]">Guide du connecteur</a></p>
+                @if (d.paiements) {
+                  <div class="diag">
+                    <table>
+                      <caption class="mute">Affectés automatiquement, par méthode</caption>
+                      <thead><tr><th>Méthode</th><th>Paiements</th><th>Part</th></tr></thead>
+                      <tbody>@for (m of methodes(d); track m[0]) { <tr><td>{{ libMethode(m[0]) }}</td><td>{{ m[1].nombre }}</td><td>{{ pourcent(m[1].part) }}</td></tr> }</tbody>
+                    </table>
+                    <table>
+                      <caption class="mute">Non affectés, par raison</caption>
+                      <thead><tr><th>Raison</th><th>Paiements</th><th>Corriger</th></tr></thead>
+                      <tbody>@for (e of echecs(d); track e[0]) {
+                        <tr><td>{{ e[1].libelle }}</td><td>{{ e[1].nombre }}</td>
+                          <td><a [routerLink]="aide(e[1].aide).chemin" [fragment]="aide(e[1].aide).fragment">Comment corriger ?</a></td></tr> }</tbody>
+                    </table>
+                  </div>
+                } @else { <p class="mute">Aucun paiement de cette source sur la période.</p> }
+              </td></tr>
+            }
             @if (edition() === c.id) {
               <tr><td colspan="5">
                 <form class="edition" (ngSubmit)="enregistrer(c)">

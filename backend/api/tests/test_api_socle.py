@@ -8,6 +8,7 @@ from django.utils import timezone
 from api.models import FicheSante, Metier, ModelePrestation, PartageComptable, PrixCanal, TypeConnecteur
 
 from . import fabrique as f
+from .test_aide import AideRoutesMixin
 from .outils import COMPTABLE, PRO, ApiTestCase
 
 
@@ -330,7 +331,7 @@ class PrestationsApiTests(ApiTestCase):
         self.assertEqual(r.data['count'], 1)
 
 
-class AideApiTests(ApiTestCase):
+class AideApiTests(AideRoutesMixin, ApiTestCase):
     def test_get_connecteurs(self):
         r = self.verifier_route('GET', '/api/connecteurs/?categorie=paiement')
         self.assertEqual({c['slug'] for c in r.data},

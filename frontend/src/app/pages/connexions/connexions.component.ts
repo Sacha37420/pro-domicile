@@ -7,8 +7,9 @@ import { ContexteService } from '../../core/contexte.service';
 import { messageErreur } from '../../core/erreurs';
 import {
   AgendaGoogle, BADGE_ETAT_CONNEXION, CanalVente, ChampConfiguration, Connexion, ExecutionSynchro, LIBELLES_ETAT_CONNEXION,
-  Prestation, RegleImport, TypeConnecteur,
+  DiagnosticConnexion, LIBELLES_METHODE, MethodeAffectation, Prestation, RegleImport, TypeConnecteur, lienAide,
 } from '../../core/modeles';
+import { AideService } from '../../core/aide.service';
 import { PrestationsService } from '../../core/prestations.service';
 import { ProfilService } from '../../core/profil.service';
 import { DateHeurePipe } from '../../shared/format';
@@ -29,6 +30,7 @@ const CONNECTEURS_ECRITURE = ['google_agenda', 'outlook'];
 export class ConnexionsComponent implements OnInit {
   private api = inject(ConnexionsService);
   private agendaApi = inject(AgendaService);
+  private aideApi = inject(AideService);
   private profilApi = inject(ProfilService);
   private prestationsApi = inject(PrestationsService);
   protected ctx = inject(ContexteService);
@@ -205,6 +207,20 @@ export class ConnexionsComponent implements OnInit {
       error: e => this.ko(e),
     });
   }
+
+  protected diagnostics = signal<Record<number, DiagnosticConnexion>>({});
+  protected aide = lienAide;
+  basculerDiagnostic(c: Connexion): void {
+    if (this.diagnostics()[c.id]) { this.diagnostics.update(d => { const n = { ...d }; delete n[c.id]; return n; }); return; }
+    this.aideApi.diagnosticConnexion(c.id).subscribe({
+      next: d => this.diagnostics.update(x => ({ ...x, [c.id]: d })),
+      error: e => this.ko(e),
+    });
+  }
+  methodes(d: DiagnosticConnexion) { return Object.entries(d.par_methode); }
+  echecs(d: DiagnosticConnexion) { return Object.entries(d.echecs).filter(([, e]) => e.nombre > 0); }
+  libMethode(m: string): string { return LIBELLES_METHODE[m as MethodeAffectation] ?? m; }
+  pourcent(p: number): string { return `${Math.round(p * 100)} %`; }
 
   choisirEcriture(c: Connexion, id: string): void {
     this.api.modifier(c.id, { agenda_ecriture: id }).subscribe({

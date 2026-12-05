@@ -375,21 +375,3 @@ class TypeConnecteurViewSet(ReferentielViewSet):
         return qs
 
 
-class ArticleAideViewSet(ReferentielViewSet):
-    """Articles d'aide : un article non publié n'est lu que par les administrateurs. (Recherche,
-    rendu assaini et ordre de la page d'aide : lot 17.)"""
-
-    queryset = ArticleAide.objects.all()
-    serializer_class = ArticleAideSerializer
-    lookup_field = 'slug'
-
-    def get_queryset(self):
-        qs = super().get_queryset()
-        if not self.acces().est_admin:
-            qs = qs.filter(publie=True)
-        return qs
-
-    def perform_destroy(self, instance):
-        if instance.connecteurs_guides.filter(statut='disponible').exists():
-            raise Conflit("Cet article est le guide d'un connecteur disponible : il ne peut pas être supprimé.")
-        instance.delete()

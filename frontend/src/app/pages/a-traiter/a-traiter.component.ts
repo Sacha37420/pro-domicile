@@ -3,7 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { AccueilService } from '../../core/accueil.service';
 import { messageErreur } from '../../core/erreurs';
-import { BADGE_GRAVITE, ElementATraiter } from '../../core/modeles';
+import { BADGE_GRAVITE, ElementATraiter, lienAide } from '../../core/modeles';
 import { PaiementsService } from '../../core/paiements.service';
 import { RendezVousService } from '../../core/rendez-vous.service';
 
@@ -48,6 +48,7 @@ const TYPES: { valeur: string; libelle: string }[] = [
             <button class="btn btn-secondary" type="button" (click)="envoyerLien(e)">{{ e.action?.lien_id ? 'Renvoyer le lien' : 'Envoyer un lien' }}</button>
           }
           <a class="btn btn-ghost" [routerLink]="e.lien">Ouvrir</a>
+          @if (e.aide) { <a class="btn btn-ghost" [routerLink]="aide(e.aide).chemin" [fragment]="aide(e.aide).fragment">Comment corriger ?</a> }
         </li>
       }
     </ul>
@@ -64,6 +65,7 @@ const TYPES: { valeur: string; libelle: string }[] = [
 `],
 })
 export class ATraiterComponent implements OnInit {
+  protected aide = lienAide;
   private api = inject(PaiementsService);
   private accueil = inject(AccueilService);
   protected types = TYPES;

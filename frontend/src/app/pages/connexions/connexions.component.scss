@@ -20,3 +20,7 @@
 .adresse { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; margin-bottom: var(--space-3);
   code { word-break: break-all; background: var(--bg); padding: var(--space-1) var(--space-2); border-radius: var(--radius-sm); } }
 .liens { list-style: none; padding: 0; margin: 0 0 var(--space-2); li { display: flex; align-items: center; gap: var(--space-2); min-height: 44px; } }
+
+.diag { display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+.diag caption { text-align: left; padding-bottom: var(--space-1); }
+.diag a { display: inline-flex; align-items: center; min-height: 44px; }

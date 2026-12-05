@@ -2,7 +2,7 @@ from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
 from .views import MeView
-from .views import agenda, bons, deplacements, imports, paiements, rdv, rentabilite, risques, socle, stock, tva
+from .views import agenda, aide, bons, deplacements, imports, paiements, rdv, rentabilite, risques, socle, stock, tva
 
 router = DefaultRouter(trailing_slash=True)
 router.include_root_view = False
@@ -17,7 +17,8 @@ router.register('variantes', socle.VarianteViewSet)
 router.register('canaux', socle.CanalVenteViewSet)
 router.register('prix-canal', socle.PrixCanalViewSet)
 router.register('connecteurs', socle.TypeConnecteurViewSet)
-router.register('aide/articles', socle.ArticleAideViewSet)
+router.register('aide/articles', aide.ArticleAideViewSet)
+router.register('aide/illustrations', aide.IllustrationAideViewSet)
 router.register('rdv', rdv.RendezVousViewSet)
 router.register('lignes-rdv', rdv.LigneRdvViewSet)
 router.register('paiements', paiements.PaiementViewSet)
@@ -61,6 +62,7 @@ urlpatterns = [
     path('a-traiter/', paiements.ATraiterView.as_view()),
     path('reservations-payees/', paiements.ReservationsPayeesView.as_view()),
     path('exports/<str:objet>/', imports.ExportView.as_view()),
+    path('aide/', aide.AideAccueilView.as_view()),
     path('agenda/synchroniser/', agenda.AgendaSynchroniserView.as_view()),
     path('agenda/ecrire/', agenda.AgendaEcrireView.as_view()),
     path('trajets/recalculer/', deplacements.RecalculerTrajetsView.as_view()),

@@ -876,3 +876,59 @@ revoir**. Ce fichier ne remplace pas `FEUILLE_DE_ROUTE.md` : il en explique les 
   - oauth-hub doit proposer un fournisseur Microsoft et, pour Google comme pour Microsoft, une
     portée en écriture sur les agendas (`calendar.events` ; `Calendars.ReadWrite`).
   - L'app doit figurer dans les « Apps autorisées » d'oauth-hub (déjà noté en D3).
+
+## D23 — Lot 17 : aide évolutive
+
+- **Markdown assaini, rendu par le serveur, sans dépendance.**
+  - Tout le texte est échappé d'abord. Viennent ensuite paragraphes, listes `-` et `1.`, titres `##`,
+    gras, italique, code et liens.
+  - Liens admis : `http(s)`, `mailto`, internes `/aide/<slug>#<ancre>` et `#<ancre>`. Un autre lien
+    reste du texte.
+  - Liens externes : `target="_blank" rel="noopener noreferrer"`. Liens internes : classe
+    `lien-interne` ; la page les suit par le routeur, sans recharger.
+  - À l'écriture (POST/PATCH), un texte qui contient une balise dangereuse (`script`, `iframe`,
+    `svg`, `img`…), un attribut `on…=` ou un lien `javascript:`, `data:` ou `vbscript:` est refusé
+    avec un message clair, même s'il serait échappé au rendu.
+  - Ancres : minuscules, chiffres, `-` et `_`, uniques dans l'article.
+  - L'interface place les ancres elle-même (`[id]`) et n'insère que le HTML rendu par le serveur, que
+    le nettoyeur d'Angular repasse.
+- **Recherche.** Insensible à la casse et aux accents, sur le titre, les mots-clés, les titres et
+  les contenus des sections. Chaque mot doit être trouvé ; classement : titre, puis mots-clés, puis
+  le reste. Faite en Python sur les articles publiés (quelques dizaines), puis paginée.
+- **Ordre de la page d'aide** (`GET /api/aide/`).
+  - D'abord les connecteurs que le professionnel a reliés (une connexion existe, quel que soit son
+    état), puis les autres disponibles, puis « bientôt » ; les connecteurs retirés sont masqués.
+  - Ensuite les articles par catégorie, dans l'ordre des catégories du modèle, sans les guides (ils
+    sont avec leur connecteur).
+  - Les brouillons ne sont visibles que des administrateurs.
+- **Aide en contexte.**
+  - Deux articles ajoutés (migration 0024) : « Pourquoi un paiement n'est pas affecté » (une
+    section par raison, plus « rdv-mal-titre ») et « Les écrans de l'app » (une section par écran).
+  - La table écran → ancre est servie par `GET /api/aide/` (`ecrans`). Le bouton « ? », placé dans
+    la barre de l'app (bandeau latéral et barre mobile) plutôt que répété sur chaque page, ouvre
+    l'ancre de l'écran courant (le plus long préfixe gagne).
+  - « À traiter » : un paiement non affecté porte l'ancre de sa raison, une suggestion celle de
+    « plusieurs candidats », un RDV importé à qualifier celle du « RDV mal titré ».
+- **Raison d'un échec** (calculée, jamais stockée), testée dans cet ordre :
+  - plusieurs suggestions ouvertes ou plusieurs codes : `plusieurs_candidats` ;
+  - aucun RDV dans la fenêtre : `hors_fenetre` ;
+  - aucun candidat au bon montant : `montant_different` ;
+  - deux candidats à égalité : `plusieurs_candidats` ;
+  - payeur ni par email ni par nom : `payeur_inconnu` ;
+  - sinon : `sans_code`.
+- **Diagnostic par connexion** (`GET /api/connexions/{id}/diagnostic/`).
+  - Il porte sur les 30 derniers jours, pour la source de la connexion : Stripe, SumUp et Wecasa
+    (relevé) par leur source ; virement, Lydia, PayPal, espèces et chèque par la saisie manuelle de
+    ce moyen.
+  - Une connexion d'agenda rend 0 paiement et son guide.
+  - Il est réservé au professionnel (le comptable ne voit pas les connexions).
+- **Illustrations.**
+  - Elles vont dans un espace storage commun à l'aide (pseudo-propriétaire
+    `aide-commune@pro-domicile`, même préfixe `pro-domicile-` : D4), pas dans l'espace d'un
+    professionnel.
+  - Le type est vérifié sur les premiers octets (PNG, JPEG, WebP, GIF ; pas de SVG), 5 Mo au plus.
+  - Lecture par `GET /api/aide/illustrations/{id}/fichier/`, jeton en en-tête. Une illustration
+    d'un brouillon n'est lue que par les administrateurs.
+  - À la suppression d'un article, ses fichiers sont retirés autant que possible ; un échec du
+    stockage laisse un fichier sans lien, sans conséquence.
+  - Le dépôt dépend du ticket storage de D4.
