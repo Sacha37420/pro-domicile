@@ -1,0 +1,69 @@
+# Décisions — pro-domicile
+
+Journal des arbitrages pris pendant la réalisation, quand le cahier des charges, la feuille de route
+ou les règles du lab laissaient un choix ou se contredisaient. Une ligne par décision, la plus
+récente en bas. Chaque décision dit **quoi**, **pourquoi**, et **ce qu'il faudrait faire pour la
+revoir**. Ce fichier ne remplace pas `FEUILLE_DE_ROUTE.md` : il en explique les choix.
+
+## D1 — Feuille de route réécrite dans l'ordre fonctionnel (2026-12-05)
+
+- **Quoi.** Les lots 2 à 24 générés (« modèles 1/7 … pages … recette ») sont remplacés par les lots
+  2 à 18, dans l'ordre que demande le cahier (§ 1). Chaque tâche et chaque test nommé généré est
+  conservé (230 classes de test, vérifié par script), rangé dans le lot qui le livre. Une classe de
+  test d'API qui couvre des routes de plusieurs lots apparaît dans chacun, avec les routes de ce lot.
+- **Pourquoi.** Le cahier l'exige avant le lot 2. La numérotation « 3 bis / ter / quater » du cahier
+  n'est pas lisible par la machine du lab (`## Lot <N>` attend un entier) : les lots sont numérotés
+  de suite, la correspondance est écrite en tête de la feuille de route. Le « 2 socle » du cahier,
+  trop gros pour un seul lot, est coupé en trois (données, rendez-vous, interface).
+- **Rangements notables.** Annulation et issue de l'avance avec les paiements (lot 5) ; synthèse
+  client au lot 5 (elle a besoin des paiements) ; « Ordre de rapprochement » au lot 15 (il n'est
+  complet qu'avec le code de référence) ; « Trajet de nuit et lendemain de soirée » avec les risques
+  (lot 11, il a besoin des soirées) ; « Risques hors TVA et hors charges » avec la rentabilité
+  (lot 13) ; diagnostic par connexion avec l'aide (lot 17), comme le dit le cahier.
+
+## D2 — Tâches de fond sans Celery ni Redis (2026-12-05)
+
+- **Quoi.** Les tâches `async` et `scheduled` passent par une file en base (`TacheFond`) et une
+  commande `python manage.py worker`, lancée dans le conteneur backend à côté de gunicorn.
+  La concurrence `one_per:<Modèle>` est tenue par un verrou en base sur (tâche, objet).
+- **Pourquoi.** La feuille générée proposait Celery + Redis : deux conteneurs de plus que ceux que le
+  lab a créés (`pro-domicile-backend`, `pro-domicile-frontend`), que le contrôle de
+  `docker-compose.yml` pourrait refuser, pour un volume de tâches faible. La file en base est
+  testable sans service extérieur (« la file est simulée dans les tests » : les tests lancent les
+  tâches en direct).
+- **Pour revoir.** Ajouter un service `worker` dans `docker-compose.yml` qui lance la même commande,
+  si le lab l'accepte ; rien d'autre ne change.
+
+## D3 — Agendas Google et Outlook synchronisés à la demande de l'utilisateur (2026-12-05)
+
+- **Quoi.** oauth-hub ne délivre le jeton Google ou Microsoft qu'**au nom de l'utilisateur
+  connecté**, sur présentation de son jeton Keycloak, et le lab interdit de garder ce jeton. La
+  synchronisation Google/Outlook est donc lancée par l'utilisateur (bouton « Synchroniser », et à
+  l'ouverture de l'agenda et de l'accueil), dans sa requête. La tâche planifiée `sync_agendas`
+  (toutes les 15 min) ne traite que les agendas iCal, qui n'ont pas besoin de jeton.
+- **Pour revoir.** Un compte de service oauth-hub capable de délivrer un jeton hors session
+  permettrait la synchronisation planifiée ; il n'existe pas aujourd'hui.
+
+## D4 — Fichiers par le compte de service storage (2026-12-05)
+
+- **Quoi.** Le cahier demande `storage` en mode `service_account` (dépôts depuis le webhook, sans
+  utilisateur). L'app utilise le client compagnon `pro-domicile-admin` (fichier
+  `.keycloak-service-account-roles`) et un partage par professionnel, préfixé `pro-domicile-`.
+  Tant que le lab n'a pas déclaré ce préfixe côté storage (`KEYCLOAK_SERVICE_WRITE_PREFIXES`), un
+  dépôt échoue avec un message lisible fixe ; l'opération métier (facture émise…) n'est pas perdue
+  et le PDF peut être régénéré.
+- **À faire par un humain.** Ticket au lab pour déclarer `pro-domicile-admin:pro-domicile-` (lot 18).
+
+## D5 — Vérification des pages « dans le navigateur » (2026-12-05)
+
+- **Quoi.** L'agent qui réalise les lots n'a ni navigateur ni compte membre du lab. Une page est
+  vérifiée par : `npm run build` sans erreur, essai construit (`preview_deploy`) et servi, et les
+  tests d'API qui alimentent la page. Le parcours à la main avec un compte membre, en thème clair et
+  sombre, à 900 px et en dessous, reste à faire par le développeur ; chaque lot le note sous
+  « Vérifié le » au lieu de le cocher.
+
+## D6 — Tests lancés en local sur PostgreSQL 16 (2026-12-05)
+
+- **Quoi.** Pendant le développement, la suite backend tourne sur un PostgreSQL 16 embarqué
+  (paquet `pgserver`, hors du dépôt), même moteur qu'en service. Le verdict qui fait foi reste celui
+  du déploiement (`deploy` lance les tests avant la mise en service).
