@@ -1,0 +1,10 @@
+"""Tests backend — lancés par le lab avant chaque mise en service (`python manage.py test`).
+
+Chaque classe est importée ici pour répondre aux noms de la feuille de route
+(`python manage.py test api.tests.<Classe>`)."""
+from .test_gabarit import *  # noqa: F401,F403
+from .test_modeles_socle import *  # noqa: F401,F403
+from .test_acces_socle import *  # noqa: F401,F403
+from .test_api_socle import *  # noqa: F401,F403
+from .test_regles_socle import *  # noqa: F401,F403
+from .test_infra import *  # noqa: F401,F403

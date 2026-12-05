@@ -67,3 +67,34 @@ revoir**. Ce fichier ne remplace pas `FEUILLE_DE_ROUTE.md` : il en explique les 
 - **Quoi.** Pendant le développement, la suite backend tourne sur un PostgreSQL 16 embarqué
   (paquet `pgserver`, hors du dépôt), même moteur qu'en service. Le verdict qui fait foi reste celui
   du déploiement (`deploy` lance les tests avant la mise en service).
+
+## D7 — Accès du comptable par l'en-tête `X-Professionnel` (2026-12-05)
+
+- **Quoi.** Un comptable peut suivre plusieurs professionnels. Il choisit celui qu'il lit en
+  envoyant l'en-tête `X-Professionnel: <email du professionnel>`. Le serveur vérifie qu'un
+  `PartageComptable` actif existe pour ce couple ; sinon il répond 404 (« Aucun partage actif de ce
+  professionnel avec vous. »). Le premier accès renseigne `accepte_le`. L'accès est en lecture
+  seule : toute écriture est refusée (403), et les champs réservés au propriétaire sont masqués.
+- **Pourquoi.** Le cahier dit seulement que le comptable lit ce que le partage lui ouvre. L'en-tête
+  évite d'ajouter l'identifiant du professionnel dans chaque URL et laisse les routes identiques
+  pour le professionnel et son comptable.
+
+## D8 — Durée par défaut à la copie d'un modèle (2026-12-05)
+
+- **Quoi.** Une prestation copiée d'un modèle sans durée prend 30 minutes
+  (`services/profil.py`, `DUREE_PAR_DEFAUT`). La durée reste modifiable ensuite.
+- **Pourquoi.** La durée est requise et doit être positive, et certains modèles du cahier n'en ont
+  pas.
+
+## Choix mineurs du lot 2 (2026-12-05)
+
+- Copier des modèles déjà copiés ne crée pas de doublon : ils sont rendus dans `ignores`.
+- `PUT /api/profil/` crée le profil (201) ou le met à jour **partiellement** (200).
+  `GET /api/profil/` rend 404 tant qu'il n'existe pas : c'est le signal du parcours de démarrage.
+- Les modèles `Import` et `CorrespondanceMemorisee` sont créés dès le lot 2, parce que `Client`
+  pointe vers `Import`. Leur comportement arrive au lot 6.
+- `DELETE /api/connecteurs/{id}/` et le CRUD de `/api/aide/articles/` existent dès le lot 2, parce
+  que les tests d'accès les exigent. La recherche, le rendu et l'ordre des articles arrivent au
+  lot 17.
+- Le géocodage d'une adresse est mis en file (tâche `geocoder_adresse`) seulement quand cette tâche
+  existe (lot 10). Jusque-là, l'adresse est enregistrée sans coordonnées.

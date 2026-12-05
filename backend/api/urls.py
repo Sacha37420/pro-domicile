@@ -1,6 +1,27 @@
-from django.urls import path
+from django.urls import include, path
+from rest_framework.routers import DefaultRouter
+
 from .views import MeView
+from .views import socle
+
+router = DefaultRouter(trailing_slash=True)
+router.include_root_view = False
+router.register('metiers', socle.MetierViewSet)
+router.register('modeles-prestation', socle.ModelePrestationViewSet)
+router.register('partages-comptable', socle.PartageComptableViewSet)
+router.register('clients', socle.ClientViewSet)
+router.register('adresses', socle.AdresseViewSet)
+router.register('categories-prestation', socle.CategoriePrestationViewSet)
+router.register('prestations', socle.PrestationViewSet)
+router.register('variantes', socle.VarianteViewSet)
+router.register('canaux', socle.CanalVenteViewSet)
+router.register('prix-canal', socle.PrixCanalViewSet)
+router.register('connecteurs', socle.TypeConnecteurViewSet)
+router.register('aide/articles', socle.ArticleAideViewSet)
 
 urlpatterns = [
-    path('me/',          MeView.as_view()),
+    path('me/', MeView.as_view()),
+    path('profil/', socle.ProfilView.as_view()),
+    path('profil/prestations-proposees/', socle.PrestationsProposeesView.as_view()),
+    path('', include(router.urls)),
 ]

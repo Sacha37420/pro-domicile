@@ -68,6 +68,8 @@ REST_FRAMEWORK = {
     'DEFAULT_PERMISSION_CLASSES': [
         'rest_framework.permissions.IsAuthenticated',
     ],
+    'DEFAULT_PAGINATION_CLASS': 'api.pagination.Pagination',
+    'EXCEPTION_HANDLER': 'api.erreurs.gestionnaire',
 }
 
 # ── Keycloak ───────────────────────────────────────────────────────────────────
@@ -173,6 +175,21 @@ TEMPLATES = [
     },
 ]
 
+
+# ── Service storage du lab (compte de service, DECISIONS.md D4) ─────────────────
+STORAGE_INTERNAL_URL = config('STORAGE_INTERNAL_URL', default='http://storage-backend:8000')
+STORAGE_PREFIXE = 'pro-domicile-'
+# Client compagnon `pro-domicile-admin` (fichier .keycloak-service-account-roles) : valeurs posées
+# par le lab, jamais dans le dépôt.
+KEYCLOAK_ADMIN_CLIENT_ID = config('KEYCLOAK_ADMIN_CLIENT_ID', default='pro-domicile-admin')
+KEYCLOAK_ADMIN_CLIENT_SECRET = config('KEYCLOAK_ADMIN_CLIENT_SECRET', default='')
+
+# ── Langue, pagination, tests ─────────────────────────────────────────────────
+LANGUAGE_CODE = 'fr-fr'
+TIME_ZONE = 'Europe/Paris'
+USE_I18N = True
+# Aucun appel réseau sortant pendant les tests (règle « Tests sans appel externe »).
+TEST_RUNNER = 'config.test_runner.SansReseauRunner'
 
 # ── Email ──────────────────────────────────────────────────────────────────────
 # Pour envoyer un email : `from django.core.mail import send_mail`, rien d'autre.

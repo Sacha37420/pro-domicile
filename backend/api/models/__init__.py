@@ -1,0 +1,10 @@
+"""Modèles de l'app, rangés par domaine. Utilisateurs, rôles et permissions viennent de Keycloak."""
+from .gabarit import Department, UserRecord  # noqa: F401
+from .referentiels import Metier, ModelePrestation  # noqa: F401
+from .profil import PartageComptable, ProfilPro  # noqa: F401
+from .clients import AdresseClient, Client, FicheSante  # noqa: F401
+from .prestations import (  # noqa: F401
+    CanalVente, CategoriePrestation, HistoriquePrix, Prestation, PrixCanal, VariantePrestation)
+from .imports import CorrespondanceMemorisee, Import  # noqa: F401
+from .aide import ArticleAide, TypeConnecteur  # noqa: F401
+from .taches import TacheFond  # noqa: F401
