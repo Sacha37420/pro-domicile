@@ -1,0 +1,49 @@
+version: "3.9"
+
+networks:
+  sso-net:
+    external: true
+    name: sso-lab_sso-net
+  dev-net:
+    external: true
+    name: dev-net
+
+services:
+
+  backend:
+    build: ./backend
+    container_name: pro-domicile-backend
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      - "${LAB_BIND_ADDR:-127.0.0.1}:8103:8000"
+    networks:
+      - sso-net
+      - dev-net
+    labels:
+      caddy: "${DOMAIN}"
+      caddy.handle_path: "/pro-domicile-api/*"
+      caddy.handle_path.reverse_proxy: "{{upstreams 8000}}"
+
+  frontend:
+    build: ./frontend
+    container_name: pro-domicile-frontend
+    restart: unless-stopped
+    # Uniquement les variables que lit nginx-entrypoint.sh pour écrire env.js —
+    # aucune n'est secrète (env.js est servi au navigateur). Jamais « env_file: .env »
+    # ici : il donnerait à ce conteneur nginx tous les secrets de l'app.
+    environment:
+      DOMAIN: ${DOMAIN:-}
+      KEYCLOAK_CLIENT_ID: ${KEYCLOAK_CLIENT_ID:-}
+      KEYCLOAK_PUBLIC_URL: ${KEYCLOAK_PUBLIC_URL:-}
+      KEYCLOAK_REALM: ${KEYCLOAK_REALM:-}
+      PORT_BACKEND: ${PORT_BACKEND:-}
+      PORT_FRONTEND: ${PORT_FRONTEND:-}
+    ports:
+      - "${LAB_BIND_ADDR:-127.0.0.1}:4218:80"
+    networks:
+      - sso-net
+    labels:
+      caddy: "${DOMAIN}"
+      caddy.handle_path: "/pro-domicile/*"
+      caddy.handle_path.reverse_proxy: "{{upstreams 80}}"

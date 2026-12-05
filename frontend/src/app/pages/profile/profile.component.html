@@ -1,0 +1,32 @@
+<div class="page-profile">
+  @if (loading()) {
+    <p class="loading">Chargement…</p>
+  } @else if (error()) {
+    <div class="error-card">{{ error() }}</div>
+  } @else if (me()) {
+
+    <section class="card">
+      <h3>Mon profil</h3>
+      <dl class="dl-grid">
+        <dt>Utilisateur</dt>  <dd>{{ me()!.username }}</dd>
+        <dt>E-mail</dt>       <dd>{{ me()!.email }}</dd>
+        <dt>Nom affiché</dt>  <dd>{{ me()!.display_name || '—' }}</dd>
+        <dt>Département</dt>  <dd>{{ me()!.department?.name ?? '—' }}</dd>
+        <dt>Inscrit le</dt>   <dd>{{ me()!.registered_at | date:'dd/MM/yyyy HH:mm' }}</dd>
+      </dl>
+
+      @if (me()!.groups.length > 0) {
+        <div class="groups">
+          @for (g of me()!.groups; track g) {
+            <span class="badge">{{ g }}</span>
+          }
+        </div>
+      }
+
+      @if (me()!.is_new) {
+        <p class="info-new">✨ Premier accès — profil créé automatiquement.</p>
+      }
+    </section>
+
+  }
+</div>

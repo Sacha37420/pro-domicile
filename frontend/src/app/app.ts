@@ -1,0 +1,93 @@
+import { Component, ElementRef, HostListener, inject, signal, ViewChild } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { RouterOutlet, RouterLink, RouterLinkActive } from '@angular/router';
+import { KeycloakService } from './core/keycloak.service';
+import { ThemeService } from './core/theme.service';
+
+interface NavItem {
+  label: string;
+  abbr: string;
+  path: string;
+  exact?: boolean;
+}
+
+const MOBILE_CLOSE_ANIM_MS = 220;
+
+@Component({
+  selector: 'app-root',
+  standalone: true,
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, NgTemplateOutlet],
+  templateUrl: './app.html',
+  styleUrl: './app.scss',
+})
+export class AppComponent {
+  protected kc = inject(KeycloakService);
+  protected theme = inject(ThemeService);
+
+  collapsed = signal(false);
+  mobileOpen = signal(false);
+  mobileClosing = signal(false);
+
+  protected noop = (): void => {};
+  protected closeMobileFn = (): void => this.closeMobile();
+
+  readonly navItems: NavItem[] = [
+    { path: '/',        label: 'Accueil', abbr: 'Ac', exact: true },
+    { path: '/profile', label: 'Profil',  abbr: 'Pr' },
+  ];
+
+  @ViewChild('closeBtn') private closeBtnRef?: ElementRef<HTMLButtonElement>;
+  @ViewChild('burgerBtn') private burgerBtnRef?: ElementRef<HTMLButtonElement>;
+
+  toggleCollapsed(): void {
+    this.collapsed.update(v => !v);
+  }
+
+  openMobile(): void {
+    this.mobileOpen.set(true);
+    this.mobileClosing.set(false);
+    document.body.style.overflow = 'hidden';
+    setTimeout(() => this.closeBtnRef?.nativeElement.focus());
+  }
+
+  closeMobile(): void {
+    if (!this.mobileOpen() || this.mobileClosing()) return;
+    this.mobileClosing.set(true);
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    setTimeout(() => {
+      this.mobileOpen.set(false);
+      this.mobileClosing.set(false);
+      document.body.style.overflow = '';
+      // setTimeout : .shell est encore inerte à cet instant (voir app.html) — sans lui le focus
+      // n'est pas rendu au bouton du menu.
+      setTimeout(() => this.burgerBtnRef?.nativeElement.focus());
+    }, reduced ? 0 : MOBILE_CLOSE_ANIM_MS);
+  }
+
+  @HostListener('document:keydown.escape')
+  onEscape(): void {
+    if (this.mobileOpen()) this.closeMobile();
+  }
+
+  /** Passage à ≥ 900 px panneau ouvert (rotation d'une tablette) : le CSS le masque, mais .shell
+   *  resterait inerte et le défilement bloqué — page figée. On le ferme, sans animation. */
+  @HostListener('window:resize')
+  onResize(): void {
+    if (this.mobileOpen() && window.matchMedia('(min-width: 900px)').matches) {
+      this.mobileOpen.set(false);
+      this.mobileClosing.set(false);
+      document.body.style.overflow = '';
+    }
+  }
+
+  get username(): string {
+    return this.kc.username || this.kc.email;
+  }
+
+  logout(): void {
+    this.kc.logout();
+  }
+}
+
+// Export pour Angular standalone
+export { AppComponent as App };
