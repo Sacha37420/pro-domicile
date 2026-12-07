@@ -29,3 +29,4 @@ from .test_liens_paiement import *  # noqa: F401,F403
 from .test_rapprochement_code import *  # noqa: F401,F403
 from .test_ecriture_agenda import *  # noqa: F401,F403
 from .test_aide import *  # noqa: F401,F403
+from .test_acceptation import TestsDAcceptationExigesRuleTests  # noqa: F401
