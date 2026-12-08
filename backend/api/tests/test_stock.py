@@ -494,6 +494,13 @@ class PrestationsApiTests(ApiTestCase):
         self.assertEqual(r.data['detail']['temps']['minutes'], 60)
         self.assertEqual(self.autre().get(f'/api/prestations/{p.pk}/cout-de-revient/').status_code, 404)
 
+    def test_cout_de_revient_variante_non_numerique_refusee(self):
+        # Un identifiant illisible est un refus (400), pas une erreur 500 (rapport de sécurité du 2026-12-09).
+        p = f.prestation()
+        r = self.pro().get(f'/api/prestations/{p.pk}/cout-de-revient/', {'variante': 'abc'})
+        self.assertEqual(r.status_code, 400)
+        self.assertIn('variante', r.data)
+
     def test_recettes(self):
         p, art = f.prestation(), article()
         r = self.verifier_route('POST', '/api/recettes/', {'prestation': p.pk, 'article': art.pk, 'quantite': '20'},

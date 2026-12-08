@@ -455,6 +455,12 @@ class ConnexionsApiTests(ApiTestCase):
         self.assertEqual(r.status_code, 201, r.data)
         self.assertEqual(r.data['importes'], 1)
 
+    def test_releve_plateforme_canal_non_numerique_refuse(self):
+        # Un identifiant illisible est un refus (400), pas une erreur 500 (rapport de sécurité du 2026-12-09).
+        r = self.pro().post('/api/imports/releve-plateforme/', {'canal': 'abc'}, format='multipart')
+        self.assertEqual(r.status_code, 400)
+        self.assertIn('canal', r.data)
+
     def test_agendas_google(self):
         c = connexion(slug='google_agenda')
         with mock.patch.object(svc, 'agendas_google', return_value=[{'id': 'a', 'nom': 'Pro', 'principal': True}]):
@@ -652,6 +658,16 @@ class EvenementsImportesAQualifierRuleTests(ApiTestCase):
         rep = self.pro().post(f'/api/rdv/{r.pk}/qualifier/', {}, format='json')
         self.assertEqual(rep.status_code, 409)
         self.assertIn('Action impossible', rep.data['detail'])
+
+    def test_cas_interdit_identifiant_non_numerique(self):
+        # Un identifiant illisible est un refus (400), pas une erreur 500 (rapport de sécurité du 2026-12-09).
+        synchro(connexion(), ics(vevent('e1', 'Martin Julie — Soin', quand())))
+        r = RendezVous.objects.get(identifiant_externe='e1')
+        for corps in ({'prestation': 'abc'}, {'variante': 'abc'}, {'client': [1]}, {'adresse': {'id': 1}}):
+            rep = self.pro().post(f'/api/rdv/{r.pk}/qualifier/', corps, format='json')
+            self.assertEqual(rep.status_code, 400, corps)
+            self.assertIn(next(iter(corps)), rep.data)
+        self.assertEqual(RendezVous.objects.get(pk=r.pk).statut, 'a_qualifier')
 
     def test_journee_entiere_et_recurrence(self):
         evt_jour = 'BEGIN:VEVENT\r\nUID:j1\r\nSUMMARY:Congés\r\nDTSTART;VALUE=DATE:20261224\r\nEND:VEVENT'

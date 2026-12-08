@@ -1,6 +1,6 @@
 """Vues de base : cloisonnement par professionnel et listes communes."""
 from rest_framework import viewsets
-from rest_framework.exceptions import PermissionDenied
+from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.permissions import IsAuthenticated
 
 from ..acces import acces_de
@@ -55,3 +55,11 @@ class ReferentielViewSet(AccesMixin, viewsets.ModelViewSet):
 def exiger_proprietaire(request):
     if not acces_de(request).est_proprietaire:
         raise PermissionDenied('Le comptable a un accès en lecture seule.')
+
+
+def identifiant(valeur, champ: str) -> int:
+    """Identifiant reçu dans le corps ou l'adresse : un nombre, sinon 400 (jamais une erreur 500)."""
+    try:
+        return int(valeur)
+    except (TypeError, ValueError):
+        raise ValidationError({champ: 'Identifiant attendu : un nombre.'}) from None

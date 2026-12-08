@@ -84,8 +84,11 @@ class ImportViewSet(ProViewSet):
                 raise ValidationError({'fichier': 'Type de fichier non accepté : CSV, Excel (.xlsx), vCard ou texte.'})
             if ext not in EXTENSIONS:
                 ext = 'csv'
-            chemin = storage_client.deposer(owner, f'imports/{uuid.uuid4().hex}.{ext}', f.read(),
-                                            EXTENSIONS.get(ext, type_ or 'text/plain'))
+            try:
+                chemin = storage_client.deposer(owner, f'imports/{uuid.uuid4().hex}.{ext}', f.read(),
+                                                EXTENSIONS.get(ext, type_ or 'text/plain'))
+            except storage_client.StorageIndisponible as exc:
+                raise Conflit(str(exc))
         elif d['source'] not in SOURCES_SANS_FICHIER and not (d.get('contenu_colle') or '').strip():
             raise ValidationError({'fichier': 'Joignez un fichier, ou collez le contenu du tableau.'})
         if d['source'] in SOURCES_SANS_FICHIER and d['objet'] != 'prestations':

@@ -18,7 +18,7 @@ from ..models import Achat, Article, Fournisseur, LigneAchat, LigneRecette, Mouv
 from ..serializers.stock import (AchatSerializer, ArticleSerializer, FournisseurSerializer, LigneAchatSerializer,
                                  LigneRecetteSerializer, MouvementStockSerializer)
 from ..services import stock as svc
-from .base import AccesMixin, ProViewSet, exiger_proprietaire
+from .base import AccesMixin, ProViewSet, exiger_proprietaire, identifiant
 from .bons import servir
 
 TYPES_PIECE = {'application/pdf': 'pdf', 'image/jpeg': 'jpg', 'image/png': 'png', 'image/heic': 'heic'}
@@ -204,7 +204,7 @@ class CoutDeRevientView(AccesMixin, APIView):
         p = get_object_or_404(Prestation, pk=pk, owner_email=self.acces().owner_email)
         variante = None
         if request.query_params.get('variante'):
-            variante = p.variantes.filter(pk=request.query_params['variante']).first()
+            variante = p.variantes.filter(pk=identifiant(request.query_params['variante'], 'variante')).first()
             if variante is None:
                 raise ValidationError({'variante': 'Variante introuvable pour cette prestation.'})
         return Response(svc.cout_de_revient(p, variante))
