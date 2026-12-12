@@ -10,6 +10,10 @@
         {{ enCours() ? 'Synchronisation…' : 'Synchroniser l’agenda' }}</button></div>
     }
   </div>
+  @if (!ctx.lectureSeule()) {
+    <p class="info-msg bandeau">Votre site internet se relie à GitHub (publication) et à Modal (assistant) :
+      <a routerLink="/sites/connexions">voir les étapes</a>.</p>
+  }
   @if (erreur()) { <p class="error-msg bandeau" role="alert">{{ erreur() }}</p> }
   @if (info()) { <p class="info-msg bandeau" role="status">{{ info() }}</p> }
   @if (lienGoogle()) {

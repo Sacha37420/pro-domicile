@@ -57,7 +57,17 @@
               }
             ],
             "styles": [
-              "src/styles.scss"
+              "src/styles.scss",
+              {
+                "input": "node_modules/grapesjs/dist/css/grapes.min.css",
+                "bundleName": "editeur",
+                "inject": false
+              },
+              {
+                "input": "src/editeur.scss",
+                "bundleName": "editeur",
+                "inject": false
+              }
             ]
           },
           "configurations": {

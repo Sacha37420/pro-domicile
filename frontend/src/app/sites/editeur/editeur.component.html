@@ -1,0 +1,184 @@
+@if (petitEcran()) {
+  <div class="page petit">
+    <a routerLink="/sites" class="retour">‹ Mes sites</a>
+    <h1>{{ site()?.nom ?? 'Mon site' }}</h1>
+    <p class="avertissement" role="status">L'éditeur s'utilise sur un écran d'au moins 900 pixels de large
+      (ordinateur ou tablette à l'horizontale). Ici, vous pouvez seulement voir l'aperçu de votre brouillon.</p>
+    @if (erreur()) { <p class="error-msg" role="alert">{{ erreur() }}</p> }
+    @if (pages().length > 1) {
+      <label class="choix-page">Page
+        <select [value]="pageCourante()" (change)="changerApercu($any($event.target).value)">
+          @for (p of pages(); track p.chemin) { <option [value]="p.chemin">{{ p.titre }}</option> }
+        </select>
+      </label>
+    }
+    @if (apercuHtml()) {
+      <iframe class="apercu" title="Aperçu du brouillon" sandbox="allow-same-origin" [attr.srcdoc]="apercuHtml()"></iframe>
+    } @else if (chargement()) { <p class="loading-msg">Chargement…</p> }
+  </div>
+}
+
+<div class="plein" [class.cache]="petitEcran()" [attr.aria-hidden]="petitEcran() ? 'true' : null">
+  <header class="barre" aria-label="Barre d'outils de l'éditeur">
+    <a routerLink="/sites" class="btn btn-ghost">‹ Mes sites</a>
+    <strong class="nom" [title]="site()?.nom ?? ''">{{ site()?.nom ?? '…' }}</strong>
+
+    <label class="groupe">
+      <span class="sr-only">Page ouverte</span>
+      <select [value]="pageCourante()" (change)="choisirPage($any($event.target).value)" aria-label="Page ouverte">
+        @for (p of pages(); track p.chemin) { <option [value]="p.chemin">{{ p.titre }} ({{ p.chemin }})</option> }
+      </select>
+    </label>
+
+    <div class="groupe" role="group" aria-label="Écran">
+      @for (e of ecrans; track e.id) {
+        <button type="button" class="btn btn-ghost" [class.actif]="ecran() === e.id" [attr.aria-pressed]="ecran() === e.id"
+                (click)="choisirEcran(e.id)">{{ e.name }}</button>
+      }
+    </div>
+
+    <div class="groupe" role="group" aria-label="Historique">
+      <button type="button" class="btn btn-ghost" (click)="annuler()" title="Annuler (Ctrl+Z)">↶ Annuler</button>
+      <button type="button" class="btn btn-ghost" (click)="refaire()" title="Rétablir (Ctrl+Maj+Z)">↷ Rétablir</button>
+    </div>
+
+    <div class="groupe" role="group" aria-label="Panneaux">
+      <button type="button" class="btn btn-ghost" [class.actif]="apercuActif()" (click)="basculerApercu()">Aperçu</button>
+      <button type="button" class="btn btn-ghost" [class.actif]="panneau() === 'page'" [attr.aria-pressed]="panneau() === 'page'" (click)="ouvrir('page')">Pages</button>
+      <button type="button" class="btn btn-ghost" [class.actif]="panneau() === 'medias'" [attr.aria-pressed]="panneau() === 'medias'" (click)="ouvrir('medias')">Médias</button>
+      <button type="button" class="btn btn-ghost" [class.actif]="panneau() === 'code'" [attr.aria-pressed]="panneau() === 'code'" (click)="ouvrir('code')">Code</button>
+      <button type="button" class="btn btn-ghost" [class.actif]="panneau() === 'assistant'" [attr.aria-pressed]="panneau() === 'assistant'" (click)="ouvrir('assistant')">Assistant</button>
+    </div>
+
+    <span class="etat" role="status">
+      @switch (etat()) {
+        @case ('enregistre') { Enregistré }
+        @case ('modifie') { Modifications non enregistrées }
+        @case ('enregistrement') { Enregistrement… }
+      }
+    </span>
+    <button type="button" class="btn btn-secondary" [disabled]="etat() === 'enregistrement' || chargement()" (click)="enregistrer()">Enregistrer</button>
+    <button type="button" class="btn btn-primary" [disabled]="publication() || chargement()" (click)="publier()">
+      {{ publication() ? 'Publication…' : 'Publier' }}</button>
+  </header>
+
+  @if (erreur() || info() || conflit() !== null || nettoyes().length || lienGithub()) {
+    <div class="messages">
+      @if (conflit() !== null) {
+        <div class="conflit" role="alert">
+          <p><strong>Ce brouillon a été modifié ailleurs</strong> (un autre onglet ou un autre appareil) depuis que vous l'avez
+            ouvert. L'enregistrement automatique est suspendu pour ne rien écraser.</p>
+          <p>Choisissez : garder <em>vos</em> modifications (elles remplacent l'autre version), ou recharger l'autre version
+            (vos modifications de cet écran sont perdues ; copiez-les d'abord par « Code » si besoin).</p>
+          <div class="actions">
+            <button type="button" class="btn btn-primary" (click)="ecraser()">Garder mes modifications</button>
+            <button type="button" class="btn btn-ghost" (click)="recharger()">Recharger l'autre version</button>
+          </div>
+        </div>
+      }
+      @if (erreur()) {
+        <p class="error-msg" role="alert">{{ erreur() }}
+          @if (lienGithub(); as l) { <a [href]="l" target="_blank" rel="noopener noreferrer">Relier mon compte GitHub</a> }
+          <button type="button" class="btn btn-ghost fermer" (click)="erreur.set(''); lienGithub.set(null)" aria-label="Fermer le message">✕</button></p>
+      }
+      @if (info()) {
+        <p class="success-msg" role="status">{{ info() }}
+          @if (gh(site()?.url_publique); as u) { — <a [href]="u" target="_blank" rel="noopener noreferrer">voir le site en ligne</a> }
+          <button type="button" class="btn btn-ghost fermer" (click)="info.set('')" aria-label="Fermer le message">✕</button></p>
+      }
+      @if (site()?.pages_etat === 'a_activer' && site()?.lien_activation) {
+        <p class="avertissement">GitHub n'a pas encore mis le site en ligne : ouvrez
+          <a [href]="gh(site()?.lien_activation)" target="_blank" rel="noopener noreferrer">les réglages Pages du dépôt</a>,
+          choisissez la branche « main » et le dossier « / (root) », puis « Save ».</p>
+      }
+      @if (nettoyes().length) {
+        <details class="nettoyes">
+          <summary>Des éléments non permis ont été retirés ({{ nettoyes().length }})</summary>
+          <p class="mute">Pour la sécurité des visiteurs, les scripts, formulaires et adresses non sûres ne sont pas gardés.</p>
+          <ul>@for (n of nettoyes(); track n) { <li><code>{{ n }}</code></li> }</ul>
+          <button type="button" class="btn btn-ghost" (click)="nettoyes.set([])">Masquer</button>
+        </details>
+      }
+    </div>
+  }
+
+  <div class="corps">
+    <div class="hote-grapes" #hote></div>
+    @if (chargement()) { <p class="loading-msg chargement">Chargement de l'éditeur…</p> }
+
+    @if (panneau() !== 'assistant' && panneau(); as p) {
+      <aside class="cote" [attr.aria-label]="p === 'medias' ? 'Médias' : p === 'page' ? 'Pages' : p === 'code' ? 'Code' : 'Assistant'">
+        @switch (p) {
+          @case ('page') {
+            <h2>Pages du site</h2>
+            <form class="bloc" (ngSubmit)="enregistrerMeta()">
+              <h3>Page ouverte : {{ pageCourante() }}</h3>
+              <div class="form-group"><label for="m-titre">Titre (onglet du navigateur, Google)</label>
+                <input id="m-titre" name="titre" maxlength="120" [(ngModel)]="metaForm.titre" /></div>
+              <div class="form-group"><label for="m-desc">Description (affichée par les moteurs de recherche)</label>
+                <textarea id="m-desc" name="description" maxlength="300" rows="3" [(ngModel)]="metaForm.description"></textarea></div>
+              <div class="form-group"><label for="m-langue">Langue</label>
+                <input id="m-langue" name="langue" maxlength="10" [(ngModel)]="metaForm.langue" /></div>
+              <div class="actions">
+                <button class="btn btn-primary" type="submit">Valider</button>
+                @if (pageCourante() !== 'index.html') {
+                  <button class="btn btn-ghost" type="button" (click)="supprimerPage()">Supprimer cette page</button>
+                }
+              </div>
+            </form>
+            <form class="bloc" (ngSubmit)="creerPage()">
+              <h3>Nouvelle page</h3>
+              <div class="form-group"><label for="p-titre">Titre de la page</label>
+                <input id="p-titre" name="ntitre" maxlength="120" [(ngModel)]="nouvellePage.titre" placeholder="Mes tarifs" /></div>
+              <button class="btn btn-secondary" type="submit" [disabled]="!nouvellePage.titre.trim()">Créer la page</button>
+              <p class="mute">Pour y mener vos visiteurs, ajoutez un lien vers son adresse (par exemple « mes-tarifs.html »).</p>
+            </form>
+          }
+          @case ('medias') {
+            <h2>Médias du site</h2>
+            <p class="mute">Images, vidéos, sons et PDF. Utilisé : {{ quota() }}.</p>
+            <label class="btn btn-secondary envoyer">
+              {{ envoiEnCours() ? 'Envoi…' : 'Ajouter des fichiers' }}
+              <input type="file" multiple [accept]="typesMedias" (change)="envoyer($event)" class="sr-only" />
+            </label>
+            <p class="mute">Images jusqu'à 5 Mo, vidéos 25 Mo, sons et PDF 10 Mo. Sélectionnez un élément de la page puis
+              « Insérer » : le média se place juste après.</p>
+            <ul class="medias">
+              @for (m of medias(); track m.id) {
+                <li>
+                  @if (apercuMedia(m); as src) { <img [src]="src" alt="" class="vignette" /> }
+                  @else { <span class="vignette type">{{ m.mime.split('/')[1] }}</span> }
+                  <span class="nom-media" [title]="m.nom">{{ m.nom }}<br /><span class="mute">{{ taille(m.taille) }}</span></span>
+                  <button type="button" class="btn btn-ghost" (click)="insererMedia(m)">Insérer</button>
+                  <button type="button" class="btn btn-ghost" (click)="supprimerMedia(m)" [attr.aria-label]="'Supprimer ' + m.nom">✕</button>
+                </li>
+              } @empty { <li class="mute">Aucun média pour l'instant.</li> }
+            </ul>
+          }
+          @case ('code') {
+            <h2>Code de la page</h2>
+            <p class="mute">Lecture seule : c'est ce qui sera publié (après nettoyage). Les médias y sont notés « media:… ».</p>
+            <label for="c-html">HTML</label>
+            <textarea id="c-html" class="code" readonly rows="8" [value]="code().html"></textarea>
+            <label for="c-css">CSS</label>
+            <textarea id="c-css" class="code" readonly rows="6" [value]="code().css"></textarea>
+            <h3>Importer du code</h3>
+            <p class="mute">Collez du HTML (et du CSS). Tout ce qui n'est pas permis est retiré avant d'entrer dans la page.</p>
+            <label for="i-html">HTML à importer</label>
+            <textarea id="i-html" class="code" rows="6" [(ngModel)]="importHtml"></textarea>
+            <label for="i-css">CSS à importer</label>
+            <textarea id="i-css" class="code" rows="4" [(ngModel)]="importCss"></textarea>
+            <div class="actions">
+              <button type="button" class="btn btn-secondary" [disabled]="!importHtml.trim() && !importCss.trim()" (click)="importer(false)">Ajouter à la fin</button>
+              <button type="button" class="btn btn-ghost" [disabled]="!importHtml.trim()" (click)="importer(true)">Remplacer la page</button>
+            </div>
+          }
+        }
+      </aside>
+    }
+    <!-- L'assistant reste monté quand son panneau est fermé : la conversation est gardée. -->
+    <aside class="cote" aria-label="Assistant" [hidden]="panneau() !== 'assistant'">
+      @if (site()) { <app-assistant-site [siteId]="id" [pont]="pont" /> }
+    </aside>
+  </div>
+</div>
