@@ -15,7 +15,7 @@ from ..serializers.rdv import (LigneRdvSerializer, ReouvertureRdvSerializer, Ren
                                valider_ligne_depuis)
 from ..services import rdv as svc
 from ..services.ecriture_agenda import signaler, signaler_suppression
-from .base import AccesMixin, ProViewSet, exiger_proprietaire
+from .base import AccesMixin, ProViewSet, exiger_proprietaire, identifiant
 
 
 def vrai(v) -> bool:
@@ -140,20 +140,22 @@ class RendezVousViewSet(ProViewSet):
         prestation = variante = client = adresse = None
         owner = self.acces().owner_email
         if request.data.get('prestation') is not None:
-            prestation = Prestation.objects.filter(pk=request.data['prestation'], owner_email=owner).first()
+            prestation = Prestation.objects.filter(pk=identifiant(request.data['prestation'], 'prestation'),
+                                                   owner_email=owner).first()
             if prestation is None:
                 raise ValidationError({'prestation': 'Prestation introuvable.'})
         if request.data.get('variante') is not None:
-            variante = VariantePrestation.objects.filter(pk=request.data['variante'],
+            variante = VariantePrestation.objects.filter(pk=identifiant(request.data['variante'], 'variante'),
                                                          prestation__owner_email=owner).first()
             if variante is None:
                 raise ValidationError({'variante': 'Variante introuvable.'})
         if request.data.get('client') is not None:
-            client = Client.objects.filter(pk=request.data['client'], owner_email=owner).first()
+            client = Client.objects.filter(pk=identifiant(request.data['client'], 'client'), owner_email=owner).first()
             if client is None:
                 raise ValidationError({'client': 'Client introuvable.'})
         if request.data.get('adresse') is not None:
-            adresse = AdresseClient.objects.filter(pk=request.data['adresse'], client=client or rdv.client).first()
+            adresse = AdresseClient.objects.filter(pk=identifiant(request.data['adresse'], 'adresse'),
+                                                   client=client or rdv.client).first()
             if adresse is None:
                 raise ValidationError({'adresse': 'Cette adresse n’est pas une adresse de ce client.'})
         toujours = vrai(request.data.get('toujours'))

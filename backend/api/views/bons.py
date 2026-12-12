@@ -22,7 +22,7 @@ from ..serializers.bons import (AttestationPlateformeSerializer, BonCadeauSerial
 from ..services import bons as svc
 from ..services import releves
 from ..services import stripe as svc_stripe
-from .base import AccesMixin, ProViewSet, exiger_proprietaire
+from .base import AccesMixin, ProViewSet, exiger_proprietaire, identifiant
 
 TYPES_DOCUMENT = {'application/pdf': 'pdf', 'image/jpeg': 'jpg', 'image/png': 'png'}
 TAILLE_DOCUMENT = 10 * 1024 * 1024
@@ -195,7 +195,7 @@ class RelevePlateformeView(AccesMixin, APIView):
     def post(self, request):
         exiger_proprietaire(request)
         owner = self.acces().owner_email
-        canal = CanalVente.objects.filter(pk=request.data.get('canal') or 0, owner_email=owner).first()
+        canal = CanalVente.objects.filter(pk=identifiant(request.data.get('canal') or 0, 'canal'), owner_email=owner).first()
         if canal is None:
             raise ValidationError({'canal': 'Canal introuvable.'})
         if canal.type != 'plateforme':

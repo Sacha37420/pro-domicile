@@ -238,6 +238,17 @@ class ImportsApiTests(StorageSimule, ApiTestCase):
         r = self.pro().post('/api/imports/', {'objet': 'clients', 'source': 'csv'}, format='json')
         self.assertEqual(r.status_code, 400)
 
+    def test_depot_storage_indisponible_refus_lisible(self):
+        # Stockage injoignable : 409 au message fixe, pas une erreur 500 (rapport de sécurité du 2026-12-09).
+        fichier = SimpleUploadedFile('prestations.csv', CSV_PRESTATIONS.encode(), content_type='text/csv')
+        panne = storage_client.StorageIndisponible(storage_client.MSG_INDISPONIBLE)
+        with mock.patch.object(storage_client, 'deposer', side_effect=panne):
+            r = self.pro().post('/api/imports/', {'objet': 'prestations', 'source': 'csv', 'fichier': fichier},
+                                format='multipart')
+        self.assertEqual(r.status_code, 409)
+        self.assertEqual(r.data['detail'], storage_client.MSG_INDISPONIBLE)
+        self.assertFalse(Import.objects.exists())
+
     def test_lecture(self):
         imp = analyse(nouvel_import())
         r = self.verifier_route('GET', f'/api/imports/{imp.pk}/', attendu=200)

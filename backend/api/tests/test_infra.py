@@ -78,3 +78,14 @@ class StorageClientTests(TestCase):
         self.assertTrue(e.startswith('pro-domicile-'))
         self.assertEqual(e, storage_client.espace(PRO.upper()))
         self.assertNotIn('@', e)
+
+
+class EnTetesSecuriteTests(TestCase):
+    def test_security_middleware_en_tete(self):
+        from django.conf import settings
+        self.assertEqual(
+            settings.MIDDLEWARE[0], 'django.middleware.security.SecurityMiddleware')
+
+    def test_nosniff_sur_une_reponse(self):
+        r = self.client.get('/api/me/')
+        self.assertEqual(r.headers.get('X-Content-Type-Options'), 'nosniff')
