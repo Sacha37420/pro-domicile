@@ -66,7 +66,8 @@ OUTILS = [
     _outil('inserer_media', 'Insère un média du site (image, vidéo, audio ou lien vers un PDF).',
            {'media_id': {'type': 'string', 'pattern': r'^[0-9a-f-]{36}$'}, 'cible': _CIBLE_OU_NULL,
             'position': _POSITION, 'alt': {'type': 'string', 'maxLength': 300}}, ['media_id']),
-    _outil('page', 'Crée, ouvre ou renomme une page du site.',
+    _outil('page', 'Crée ou ouvre une page du site ; « renommer » change le titre de la page `chemin` '
+           '(`titre` obligatoire), jamais son chemin.',
            {'action': {'type': 'string', 'enum': ['creer', 'ouvrir', 'renommer']},
             'chemin': {'type': 'string', 'pattern': _CHEMIN_PAGE},
             'titre': {'type': 'string', 'maxLength': 120}}, ['action', 'chemin']),
