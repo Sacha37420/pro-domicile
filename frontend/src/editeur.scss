@@ -1,0 +1,47 @@
+/*
+ * Habillage de GrapesJS aux couleurs de Foyer (tokens seulement). Feuille chargée avec
+ * `grapes.min.css` dans le paquet « editeur.css » (angular.json, inject: false), posée par
+ * l'éditeur à son ouverture : le reste de l'app ne la télécharge jamais.
+ */
+.gjs-editor-cont, .gjs-editor {
+  --gjs-main-color: var(--card);
+  --gjs-primary-color: var(--card);
+  --gjs-secondary-color: var(--text);
+  --gjs-tertiary-color: var(--accent);
+  --gjs-quaternary-color: var(--accent-deep);
+  --gjs-font-color: var(--text);
+  --gjs-font-color-active: var(--accent-deep);
+  --gjs-main-dark-color: var(--bg);
+  --gjs-secondary-dark-color: var(--bg);
+  --gjs-main-light-color: var(--bg);
+  --gjs-secondary-light-color: var(--text-mute);
+  --gjs-light-border: var(--border);
+  --gjs-arrow-color: var(--text-mute);
+  --gjs-color-blue: var(--accent);
+  --gjs-color-red: var(--danger);
+  --gjs-color-yellow: var(--warning);
+  --gjs-color-green: var(--success);
+  --gjs-color-highlight: var(--accent);
+  --gjs-color-warn: var(--warning);
+  --gjs-main-font: var(--font-ui);
+  --gjs-font-size: 0.8125rem;
+  --gjs-left-width: 22%;
+  font-family: var(--font-ui);
+}
+.gjs-one-bg { background-color: var(--card); }
+.gjs-two-color { color: var(--text); }
+.gjs-three-bg { background-color: var(--accent); color: var(--accent-on); }
+.gjs-four-color, .gjs-four-color-h:hover { color: var(--accent-deep); }
+.gjs-pn-panel, .gjs-blocks-c, .gjs-layer, .gjs-sm-sector-title, .gjs-clm-tags { border-color: var(--border); }
+.gjs-field, .gjs-input-holder input, .gjs-field select, .gjs-field input {
+  background-color: var(--bg); color: var(--text); border-color: var(--border);
+}
+.gjs-block { min-height: 88px; width: 44%; color: var(--text); border-color: var(--border); background: var(--bg); }
+.gjs-block:hover { color: var(--accent-deep); box-shadow: 0 0 0 2px var(--accent); }
+.gjs-pn-btn { min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
+.gjs-pn-btn.gjs-pn-active { color: var(--accent-deep); background: var(--accent-tint); }
+.gjs-sm-sector-title, .gjs-layer-title, .gjs-trt-trait { min-height: 44px; }
+.gjs-rte-toolbar { background: var(--card); border-color: var(--border); }
+.gjs-rte-action { min-width: 36px; min-height: 36px; color: var(--text); border-color: var(--border); }
+.gjs-mdl-dialog { background: var(--card); color: var(--text); }
+.gjs-cv-canvas { background-color: var(--bg); }

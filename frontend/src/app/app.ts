@@ -90,6 +90,7 @@ export class AppComponent implements OnInit {
     { path: '/rentabilite', label: 'Rentabilité', abbr: 'Rt' },
     { path: '/tva', label: this.tvaPeriodes() ? 'TVA' : 'Seuil de franchise', abbr: 'TV' },
     { path: '/imports',     label: 'Imports et exports', abbr: 'Im' },
+    ...(!this.ctx.lectureSeule() ? [{ path: '/sites', label: 'Mon site internet', abbr: 'Si' }] : []),
     { path: '/reglages',    label: 'Réglages',    abbr: 'Ré' },
     { path: '/aide',        label: 'Aide',        abbr: '?' },
     { path: '/demarrage',   label: 'Démarrage',   abbr: 'Dé' },

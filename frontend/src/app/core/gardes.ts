@@ -34,3 +34,9 @@ export function moduleActif(nom: string): CanActivateFn {
     );
   };
 }
+
+/** Pages du professionnel seul (sites) : un comptable qui lit un professionnel n'y a pas accès. */
+export const pasEnLecture: CanActivateFn = () => {
+  const ctx = inject(ContexteService);
+  return ctx.lectureSeule() ? inject(Router).parseUrl('/aujourdhui') : true;
+};

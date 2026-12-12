@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { adminSeulement, demarrageTermine, moduleActif } from './core/gardes';
+import { adminSeulement, demarrageTermine, moduleActif, pasEnLecture } from './core/gardes';
 
 export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'aujourdhui' },
@@ -55,6 +55,10 @@ export const routes: Routes = [
       },
       { path: 'imports', loadComponent: () => import('./pages/imports/imports.component').then(m => m.ImportsComponent) },
       { path: 'imports/nouveau', loadComponent: () => import('./pages/import-nouveau/import-nouveau.component').then(m => m.ImportNouveauComponent) },
+      { path: 'sites', canActivate: [pasEnLecture], loadComponent: () => import('./sites/mes-sites.component').then(m => m.MesSitesComponent) },
+      { path: 'sites/connexions', canActivate: [pasEnLecture], loadComponent: () => import('./sites/relier.component').then(m => m.RelierComponent) },
+      // Éditeur (GrapesJS) : chargé seulement à l'ouverture d'un site.
+      { path: 'sites/:id/editeur', canActivate: [pasEnLecture], loadComponent: () => import('./sites/editeur/editeur.component').then(m => m.EditeurComponent) },
       { path: 'reglages', loadComponent: () => import('./pages/reglages/reglages.component').then(m => m.ReglagesComponent) },
       { path: 'reglages/connexions', loadComponent: () => import('./pages/connexions/connexions.component').then(m => m.ConnexionsComponent) },
       {
