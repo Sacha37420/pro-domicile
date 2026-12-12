@@ -237,6 +237,19 @@ export class EditeurComponent implements OnInit, OnDestroy {
     panneaux.removeButton('options', 'export-template');
     panneaux.removeButton('options', 'preview');
     panneaux.removeButton('options', 'fullscreen');
+    // Sans police d'icônes (aucun CDN, `cssIcons: ''`), chaque bouton de panneau porte un libellé texte.
+    const libelles: Record<string, string> = {
+      'open-sm': 'Styles', 'open-tm': 'Réglages', 'open-layers': 'Calques', 'open-blocks': 'Blocs',
+      'sw-visibility': 'Contours', 'core:undo': 'Annuler', 'core:redo': 'Rétablir',
+    };
+    for (const p of panneaux.getPanels().models) {
+      for (const b of p.get('buttons')?.models ?? []) {
+        const id = String(b.get('id') ?? '');
+        const texte = libelles[id] ?? String(b.get('attributes')?.title ?? id);
+        b.set('label', texte);
+        b.set('attributes', { ...(b.get('attributes') ?? {}), title: texte, 'aria-label': texte });
+      }
+    }
     const rte = ed.RichTextEditor;
     rte.add('liste', { icon: '<b aria-label="Liste à puces">•≡</b>', attributes: { title: 'Liste à puces' },
       result: (r: { exec: (c: string) => void }) => r.exec('insertUnorderedList') });

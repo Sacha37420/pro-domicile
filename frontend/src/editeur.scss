@@ -38,7 +38,7 @@
 }
 .gjs-block { min-height: 88px; width: 44%; color: var(--text); border-color: var(--border); background: var(--bg); }
 .gjs-block:hover { color: var(--accent-deep); box-shadow: 0 0 0 2px var(--accent); }
-.gjs-pn-btn { min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
+.gjs-pn-btn { min-width: 44px; min-height: 44px; width: auto; padding: 0 10px; display: inline-flex; align-items: center; justify-content: center; font: 600 13px/1 var(--font-sans, inherit); white-space: nowrap; }
 .gjs-pn-btn.gjs-pn-active { color: var(--accent-deep); background: var(--accent-tint); }
 .gjs-sm-sector-title, .gjs-layer-title, .gjs-trt-trait { min-height: 44px; }
 .gjs-rte-toolbar { background: var(--card); border-color: var(--border); }
