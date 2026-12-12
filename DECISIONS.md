@@ -932,3 +932,61 @@ revoir**. Ce fichier ne remplace pas `FEUILLE_DE_ROUTE.md` : il en explique les 
   - À la suppression d'un article, ses fichiers sont retirés autant que possible ; un échec du
     stockage laisse un fichier sans lien, sans conséquence.
   - Le dépôt dépend du ticket storage de D4.
+
+## D24 — Lot 19 : sites publiés sur GitHub Pages (backend)
+
+Choix laissés ouverts par le contrat du chantier `pro-domicile-pages` (v1, § 8), tranchés ici.
+
+- **Modèles.** `Site` (brouillon : projet GrapesJS en JSON, version), `PageSite` (une ligne par page :
+  métadonnées, HTML et CSS **déjà nettoyés**), `MediaSite` (métadonnées ; octets dans storage,
+  `sites/<site>/<media>`). Migration `0025_sites`. Identifiants UUID.
+  - `Site.depot_github_id` : identifiant GitHub du dépôt créé par l'app. Sans lui, un dépôt créé
+    dont le premier commit a échoué (il n'a encore que le README, pas de marqueur) était ensuite
+    refusé comme « étranger » (constaté en test). Changer le nom du dépôt l'oublie.
+  - `Site.publication_depuis` : verrou de publication, périmé au bout de 5 minutes (processus tué).
+- **Vues** : `api/views/sites.py` (APIView, pas de ViewSet : réponses exactes du contrat) ;
+  publication `api/services/github_pages.py` ; assistant `api/services/pages_assistant.py` ;
+  nettoyage `api/services/nettoyage.py`.
+- **Nettoyage : `nh3==0.3.8`** (MIT, publié le 2026-11-17) pour le HTML, filtre CSS maison.
+  - Le HTML passe deux fois dans `nh3` : la première avec un filtre d'attributs (URL, CSS des
+    `style`, iframe YouTube/Vimeo), puis les réécritures (`<button>` → `<a class="bouton">`,
+    `rel="noopener"`), puis une seconde passe avec la liste finale : ce qui sort a toujours été
+    validé par `nh3`.
+  - CSS : déclaration par déclaration ; at-règles gardées : `@media`, `@font-face`, `@keyframes`,
+    `@supports` (le reste, dont `@import`, `@charset`, `@namespace`, retiré). Une déclaration est
+    retirée si elle contient un échappement `\`, `<`, `expression(`, `javascript:`, `image-set(`,
+    ou une `url()` non permise ; les commentaires sont supprimés **sans espace** (« expr/**/ession(»
+    reste visible comme `expression(`).
+  - URL relatives refusées en plus de `..` : `//hôte`, `\`, `%2e%2e`. Mo = 1 048 576 octets.
+  - `nettoye[].retire` : libellés courts (`<script>`, `attribut onclick`, `href : adresse refusée`,
+    `css : @import`, `<button> → lien « bouton »`…). La réponse ne liste que les pages où quelque
+    chose a été retiré.
+  - Table de cas commune au frontend : `api/tests/nettoyage_cas.json` (39 cas).
+- **`nom_publie`** : nom de fichier sans accents, minuscules, `[a-z0-9-]`, 60 caractères, extension
+  tirée du type **reconnu sur les octets** ; vide ⇒ `media` ; collision ⇒ `-2`, `-3`…
+  Un type déclaré par le navigateur qui contredit les octets est refusé ; `application/octet-stream`
+  prend le type des octets. Au-delà de 25 Mo : 413 ; au-delà de la limite du type : 400 `trop_gros`.
+- **Publication.**
+  - Branche : celle par défaut du dépôt (`main` pour un dépôt créé avec les réglages GitHub par
+    défaut), pour le commit comme pour Pages.
+  - Ordre : verrou → pages et médias cités vérifiés (sans réseau) → jeton GitHub (oauth-hub) →
+    GitHub. Le budget de 90 s court depuis le début ; la mise à jour de la branche est la dernière
+    écriture. L'activation de Pages, après le commit, a son propre délai et n'échoue jamais.
+  - `fichiers` = entrées du commit (écrites ou supprimées) ; `inchanges` = fichiers identiques au
+    dépôt. Rien de changé ⇒ aucun commit, `commit` = tête actuelle.
+  - Dépôt existant sans notre marqueur (ou marqueur d'un autre site), privé, renommé (301), ou nom
+    déjà pris (422 à la création) ⇒ `depot_etranger`.
+  - Toute erreur de publication (sauf `publication_en_cours`) passe le site à `etat: "erreur"` et
+    remplit `erreur` ; le site publié reste en ligne.
+  - Codes ajoutés au contrat (amendement PB-01) : `oauth_hub_indisponible` (502) et
+    `oauth_hub_non_autorise` (403) sur `publier/`, `stockage_indisponible` (502) sur `publier/`,
+    `POST medias/`, `DELETE medias/{mid}/` et `DELETE sites/{id}/`.
+- **`github/etat/`** : `connect_url` est rendu même quand le compte est relié (pour en changer).
+- **Assistant.** Invite système dans `pages_assistant.INVITE` ; le contexte de la page (HTML, sélection,
+  médias) part dans un second message système. Arguments facultatifs complétés avant d'être rendus
+  (`cible: null`, `position: "fin"`, `ecran: "tous"`) : le frontend reçoit toujours la forme entière.
+  Une action est retirée si son nom est hors liste, si ses arguments ne suivent pas le schéma, si
+  son HTML est vide après nettoyage, si elle cite un média absent du site, ou si un style ou une
+  adresse est refusé par le nettoyage. Le HTML gardé est rendu nettoyé.
+- **Taille des requêtes** : `DATA_UPLOAD_MAX_MEMORY_SIZE` = 50 Mo (un brouillon de 30 pages tient
+  dans une requête).

@@ -29,4 +29,11 @@ from .test_liens_paiement import *  # noqa: F401,F403
 from .test_rapprochement_code import *  # noqa: F401,F403
 from .test_ecriture_agenda import *  # noqa: F401,F403
 from .test_aide import *  # noqa: F401,F403
+from .test_lab_ai_identite import *  # noqa: F401,F403
+from .test_lab_ai import *  # noqa: F401,F403
+from .test_enregistrer_ia import *  # noqa: F401,F403
+from .test_nettoyage import *  # noqa: F401,F403
+from .test_sites import *  # noqa: F401,F403
+from .test_publication import *  # noqa: F401,F403
+from .test_assistant import *  # noqa: F401,F403
 from .test_acceptation import TestsDAcceptationExigesRuleTests  # noqa: F401

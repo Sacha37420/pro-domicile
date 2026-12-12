@@ -239,3 +239,28 @@ def _oauth_hub_par_defaut() -> str:
 OAUTH_HUB_URL = config('OAUTH_HUB_URL', default='') or _oauth_hub_par_defaut()
 OAUTH_HUB_SLUG_GOOGLE = config('OAUTH_HUB_SLUG_GOOGLE', default='google')
 OAUTH_HUB_SLUG_MICROSOFT = config('OAUTH_HUB_SLUG_MICROSOFT', default='microsoft')
+# Sites publiés sur GitHub Pages (lot 19) : fournisseur oauth-hub dédié, portée `public_repo`
+# (dépôts publics seulement). Une ligne vide dans .env vaut « défaut » (d'où le `or`).
+OAUTH_HUB_SLUG_GITHUB = config('OAUTH_HUB_SLUG_GITHUB', default='') or 'github-pages'
+GITHUB_API_URL = 'https://api.github.com'
+# Brouillon d'un site : projet ≤ 5 Mo et 30 pages de 1,3 Mo au plus tiennent dans une requête.
+DATA_UPLOAD_MAX_MEMORY_SIZE = 50 * 1024 * 1024
+
+# ── IA de l'app (client commun api/lab_ai.py, contrat modal-ia I3 v7) ─────────────
+# Clé de chaque utilisateur remise par oauth-hub (son propre compte Modal) — aucune clé de
+# fournisseur d'IA dans l'app. Une clé présente mais vide dans .env vaut « défaut » : une
+# ligne `KEY=` l'emporte sur `default=` (python-decouple), d'où les `or`.
+LAB_AI_APP = config('LAB_AI_APP', default='') or KEYCLOAK_CLIENT_ID
+LAB_AI_OAUTH_HUB_URL = config('LAB_AI_OAUTH_HUB_URL', default='') or 'http://oauth-hub-backend:8000'
+# Compte de service <app>-admin : par défaut celui que le lab écrit déjà (KEYCLOAK_ADMIN_CLIENT_*),
+# jamais un second exemplaire du secret.
+LAB_AI_SERVICE_CLIENT_ID = config('LAB_AI_SERVICE_CLIENT_ID', default='') or KEYCLOAK_ADMIN_CLIENT_ID
+LAB_AI_SERVICE_CLIENT_SECRET = config('LAB_AI_SERVICE_CLIENT_SECRET', default='') or KEYCLOAK_ADMIN_CLIENT_SECRET
+LAB_AI_KEYCLOAK_TOKEN_URL = (
+    config('LAB_AI_KEYCLOAK_TOKEN_URL', default='')
+    or f"{KEYCLOAK_ISSUER_URI.rstrip('/')}/protocol/openid-connect/token"  # adresse interne
+)
+# Attente du démarrage à froid + délai d'un appel : 55 + 55 s, sous le `timeout = 120` de
+# gunicorn (gunicorn.conf.py). Ne pas les monter sans monter celui-ci.
+LAB_AI_WAIT_S = int(str(config('LAB_AI_WAIT_S', default='')).strip() or 55)
+LAB_AI_TIMEOUT_S = int(str(config('LAB_AI_TIMEOUT_S', default='')).strip() or 55)

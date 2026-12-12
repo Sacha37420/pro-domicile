@@ -1,0 +1,453 @@
+{
+ "version": 1,
+ "source": "pro-domicile backend, api/services/nettoyage.py (contrat pro-domicile-pages I4)",
+ "mode": "brouillon",
+ "explication": "contexte : html (fragment), css (feuille), style (valeur d'un attribut style). Le texte nettoyé doit contenir chaque élément de doit_contenir et aucun de ne_doit_pas_contenir (comparaison sans tenir compte de la casse). verdict : retire = quelque chose est retiré, garde = rien n'est retiré.",
+ "cas": [
+  {
+   "nom": "script retiré avec son contenu",
+   "contexte": "html",
+   "entree": "<p>Bonjour</p><script>alert(1)</script>",
+   "verdict": "retire",
+   "doit_contenir": [
+    "Bonjour"
+   ],
+   "ne_doit_pas_contenir": [
+    "<script",
+    "alert(1)"
+   ]
+  },
+  {
+   "nom": "attribut onclick retiré",
+   "contexte": "html",
+   "entree": "<p onclick=\"alert(1)\">Texte</p>",
+   "verdict": "retire",
+   "doit_contenir": [
+    "Texte"
+   ],
+   "ne_doit_pas_contenir": [
+    "onclick",
+    "alert"
+   ]
+  },
+  {
+   "nom": "onerror sur une image retiré",
+   "contexte": "html",
+   "entree": "<img src=\"https://exemple.fr/a.png\" onerror=\"alert(1)\">",
+   "verdict": "retire",
+   "doit_contenir": [
+    "https://exemple.fr/a.png"
+   ],
+   "ne_doit_pas_contenir": [
+    "onerror"
+   ]
+  },
+  {
+   "nom": "href javascript: retiré",
+   "contexte": "html",
+   "entree": "<a href=\"javascript:alert(1)\">lien</a>",
+   "verdict": "retire",
+   "doit_contenir": [
+    "lien"
+   ],
+   "ne_doit_pas_contenir": [
+    "javascript"
+   ]
+  },
+  {
+   "nom": "href javascript: masqué par une tabulation retiré",
+   "contexte": "html",
+   "entree": "<a href=\"java\tscript:alert(1)\">lien</a>",
+   "verdict": "retire",
+   "doit_contenir": [
+    "lien"
+   ],
+   "ne_doit_pas_contenir": [
+    "script:"
+   ]
+  },
+  {
+   "nom": "src data: retiré",
+   "contexte": "html",
+   "entree": "<img src=\"data:image/png;base64,iVBORw0KGgo=\">",
+   "verdict": "retire",
+   "doit_contenir": [],
+   "ne_doit_pas_contenir": [
+    "data:"
+   ]
+  },
+  {
+   "nom": "href vbscript: retiré",
+   "contexte": "html",
+   "entree": "<a href=\"vbscript:msgbox(1)\">x</a>",
+   "verdict": "retire",
+   "doit_contenir": [],
+   "ne_doit_pas_contenir": [
+    "vbscript"
+   ]
+  },
+  {
+   "nom": "svg retiré",
+   "contexte": "html",
+   "entree": "<svg onload=\"alert(1)\"><circle r=\"5\"></circle></svg><p>ok</p>",
+   "verdict": "retire",
+   "doit_contenir": [
+    "ok"
+   ],
+   "ne_doit_pas_contenir": [
+    "<svg",
+    "onload",
+    "circle"
+   ]
+  },
+  {
+   "nom": "iframe YouTube gardée",
+   "contexte": "html",
+   "entree": "<iframe src=\"https://www.youtube.com/embed/abc123\" allowfullscreen></iframe>",
+   "verdict": "garde",
+   "doit_contenir": [
+    "<iframe",
+    "https://www.youtube.com/embed/abc123"
+   ],
+   "ne_doit_pas_contenir": []
+  },
+  {
+   "nom": "iframe YouTube sans cookie gardée",
+   "contexte": "html",
+   "entree": "<iframe src=\"https://www.youtube-nocookie.com/embed/abc123\"></iframe>",
+   "verdict": "garde",
+   "doit_contenir": [
+    "https://www.youtube-nocookie.com/embed/abc123"
+   ],
+   "ne_doit_pas_contenir": []
+  },
+  {
+   "nom": "iframe Vimeo gardée",
+   "contexte": "html",
+   "entree": "<iframe src=\"https://player.vimeo.com/video/42\"></iframe>",
+   "verdict": "garde",
+   "doit_contenir": [
+    "https://player.vimeo.com/video/42"
+   ],
+   "ne_doit_pas_contenir": []
+  },
+  {
+   "nom": "iframe d’un autre site retirée",
+   "contexte": "html",
+   "entree": "<iframe src=\"https://evil.exemple/page\"></iframe><p>ok</p>",
+   "verdict": "retire",
+   "doit_contenir": [
+    "ok"
+   ],
+   "ne_doit_pas_contenir": [
+    "<iframe",
+    "evil.exemple"
+   ]
+  },
+  {
+   "nom": "iframe youtube.com.evil retirée",
+   "contexte": "html",
+   "entree": "<iframe src=\"https://www.youtube.com.evil.exemple/embed/x\"></iframe>",
+   "verdict": "retire",
+   "doit_contenir": [],
+   "ne_doit_pas_contenir": [
+    "<iframe"
+   ]
+  },
+  {
+   "nom": "formulaire et champ retirés",
+   "contexte": "html",
+   "entree": "<form action=\"https://x.fr\"><input name=\"a\"></form><p>ok</p>",
+   "verdict": "retire",
+   "doit_contenir": [
+    "ok"
+   ],
+   "ne_doit_pas_contenir": [
+    "<form",
+    "<input"
+   ]
+  },
+  {
+   "nom": "object et embed retirés",
+   "contexte": "html",
+   "entree": "<object data=\"x.swf\"></object><embed src=\"x.swf\">",
+   "verdict": "retire",
+   "doit_contenir": [],
+   "ne_doit_pas_contenir": [
+    "<object",
+    "<embed"
+   ]
+  },
+  {
+   "nom": "style et link retirés",
+   "contexte": "html",
+   "entree": "<style>body{color:red}</style><link rel=\"stylesheet\" href=\"https://x.fr/a.css\"><p>ok</p>",
+   "verdict": "retire",
+   "doit_contenir": [
+    "ok"
+   ],
+   "ne_doit_pas_contenir": [
+    "<style",
+    "<link",
+    "color:red"
+   ]
+  },
+  {
+   "nom": "bouton devient un lien bouton",
+   "contexte": "html",
+   "entree": "<button>Réserver</button>",
+   "verdict": "retire",
+   "doit_contenir": [
+    "<a",
+    "bouton",
+    "Réserver"
+   ],
+   "ne_doit_pas_contenir": [
+    "<button"
+   ]
+  },
+  {
+   "nom": "target _blank reçoit rel noopener",
+   "contexte": "html",
+   "entree": "<a href=\"https://exemple.fr\" target=\"_blank\">x</a>",
+   "verdict": "garde",
+   "doit_contenir": [
+    "noopener",
+    "https://exemple.fr"
+   ],
+   "ne_doit_pas_contenir": []
+  },
+  {
+   "nom": "média hébergé gardé",
+   "contexte": "html",
+   "entree": "<img src=\"media:0b6f2c1e-1234-4abc-8def-0123456789ab\" alt=\"Photo\">",
+   "verdict": "garde",
+   "doit_contenir": [
+    "media:0b6f2c1e-1234-4abc-8def-0123456789ab",
+    "Photo"
+   ],
+   "ne_doit_pas_contenir": []
+  },
+  {
+   "nom": "vidéo avec contrôles gardée",
+   "contexte": "html",
+   "entree": "<video src=\"media:0b6f2c1e-1234-4abc-8def-0123456789ab\" controls></video>",
+   "verdict": "garde",
+   "doit_contenir": [
+    "<video",
+    "controls",
+    "media:0b6f2c1e-1234-4abc-8def-0123456789ab"
+   ],
+   "ne_doit_pas_contenir": []
+  },
+  {
+   "nom": "lien relatif vers une autre page gardé",
+   "contexte": "html",
+   "entree": "<a href=\"tarifs.html#prix\">Tarifs</a>",
+   "verdict": "garde",
+   "doit_contenir": [
+    "tarifs.html#prix"
+   ],
+   "ne_doit_pas_contenir": []
+  },
+  {
+   "nom": "lien relatif remontant (..) retiré",
+   "contexte": "html",
+   "entree": "<a href=\"../secret.html\">x</a>",
+   "verdict": "retire",
+   "doit_contenir": [],
+   "ne_doit_pas_contenir": [
+    ".."
+   ]
+  },
+  {
+   "nom": "lien http gardé pour href",
+   "contexte": "html",
+   "entree": "<a href=\"http://exemple.fr\">x</a>",
+   "verdict": "garde",
+   "doit_contenir": [
+    "http://exemple.fr"
+   ],
+   "ne_doit_pas_contenir": []
+  },
+  {
+   "nom": "image http refusée",
+   "contexte": "html",
+   "entree": "<img src=\"http://exemple.fr/a.png\">",
+   "verdict": "retire",
+   "doit_contenir": [],
+   "ne_doit_pas_contenir": [
+    "http://"
+   ]
+  },
+  {
+   "nom": "mailto et tel gardés",
+   "contexte": "html",
+   "entree": "<a href=\"mailto:a@exemple.fr\">m</a><a href=\"tel:+33600000000\">t</a>",
+   "verdict": "garde",
+   "doit_contenir": [
+    "mailto:a@exemple.fr",
+    "tel:+33600000000"
+   ],
+   "ne_doit_pas_contenir": []
+  },
+  {
+   "nom": "position fixed gardée",
+   "contexte": "style",
+   "entree": "position: fixed; z-index: 10",
+   "verdict": "garde",
+   "doit_contenir": [
+    "fixed",
+    "z-index"
+   ],
+   "ne_doit_pas_contenir": []
+  },
+  {
+   "nom": "expression() retirée",
+   "contexte": "style",
+   "entree": "width: expression(alert(1)); color: red",
+   "verdict": "retire",
+   "doit_contenir": [
+    "red"
+   ],
+   "ne_doit_pas_contenir": [
+    "expression"
+   ]
+  },
+  {
+   "nom": "url(javascript:) retirée",
+   "contexte": "style",
+   "entree": "background: url(javascript:alert(1)); color: blue",
+   "verdict": "retire",
+   "doit_contenir": [
+    "blue"
+   ],
+   "ne_doit_pas_contenir": [
+    "javascript"
+   ]
+  },
+  {
+   "nom": "url(data:) retirée",
+   "contexte": "css",
+   "entree": ".a{background-image:url(data:image/png;base64,AAAA)} .b{color:red}",
+   "verdict": "retire",
+   "doit_contenir": [
+    "red"
+   ],
+   "ne_doit_pas_contenir": [
+    "data:"
+   ]
+  },
+  {
+   "nom": "url(media:) gardée",
+   "contexte": "css",
+   "entree": ".a{background-image:url(\"media:0b6f2c1e-1234-4abc-8def-0123456789ab\")}",
+   "verdict": "garde",
+   "doit_contenir": [
+    "media:0b6f2c1e-1234-4abc-8def-0123456789ab"
+   ],
+   "ne_doit_pas_contenir": []
+  },
+  {
+   "nom": "@import retiré",
+   "contexte": "css",
+   "entree": "@import url(\"https://x.fr/a.css\"); .a{color:red}",
+   "verdict": "retire",
+   "doit_contenir": [
+    "red"
+   ],
+   "ne_doit_pas_contenir": [
+    "@import"
+   ]
+  },
+  {
+   "nom": "@charset retiré",
+   "contexte": "css",
+   "entree": "@charset \"utf-8\"; .a{color:red}",
+   "verdict": "retire",
+   "doit_contenir": [
+    "red"
+   ],
+   "ne_doit_pas_contenir": [
+    "@charset"
+   ]
+  },
+  {
+   "nom": "behavior retiré",
+   "contexte": "css",
+   "entree": ".a{behavior:url(x.htc);color:red}",
+   "verdict": "retire",
+   "doit_contenir": [
+    "red"
+   ],
+   "ne_doit_pas_contenir": [
+    "behavior"
+   ]
+  },
+  {
+   "nom": "-moz-binding retiré",
+   "contexte": "css",
+   "entree": ".a{-moz-binding:url(https://x.fr/x.xml#a);color:red}",
+   "verdict": "retire",
+   "doit_contenir": [
+    "red"
+   ],
+   "ne_doit_pas_contenir": [
+    "binding"
+   ]
+  },
+  {
+   "nom": "@media gardé",
+   "contexte": "css",
+   "entree": "@media (max-width: 600px){#i1{padding:4px}}",
+   "verdict": "garde",
+   "doit_contenir": [
+    "@media",
+    "padding"
+   ],
+   "ne_doit_pas_contenir": []
+  },
+  {
+   "nom": "@font-face avec url https gardé",
+   "contexte": "css",
+   "entree": "@font-face{font-family:Douce;src:url(\"https://exemple.fr/d.woff2\") format(\"woff2\")}",
+   "verdict": "garde",
+   "doit_contenir": [
+    "@font-face",
+    "https://exemple.fr/d.woff2"
+   ],
+   "ne_doit_pas_contenir": []
+  },
+  {
+   "nom": "fin de style dans une chaîne neutralisée",
+   "contexte": "css",
+   "entree": ".a{content:\"</style><script>alert(1)</script>\"}",
+   "verdict": "retire",
+   "doit_contenir": [],
+   "ne_doit_pas_contenir": [
+    "</style",
+    "<script"
+   ]
+  },
+  {
+   "nom": "échappement CSS refusé",
+   "contexte": "css",
+   "entree": ".a{width:\\65 xpression(alert(1))}",
+   "verdict": "retire",
+   "doit_contenir": [],
+   "ne_doit_pas_contenir": [
+    "xpression"
+   ]
+  },
+  {
+   "nom": "commentaire qui coupe expression neutralisé",
+   "contexte": "css",
+   "entree": ".a{width:expr/**/ession(alert(1))}",
+   "verdict": "retire",
+   "doit_contenir": [],
+   "ne_doit_pas_contenir": [
+    "ession("
+   ]
+  }
+ ]
+}
