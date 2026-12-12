@@ -1,7 +1,9 @@
 from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
+from . import lab_ai
 from .views import MeView
+from .views import sites
 from .views import agenda, aide, bons, deplacements, imports, paiements, rdv, rentabilite, risques, socle, stock, tva
 
 router = DefaultRouter(trailing_slash=True)
@@ -76,5 +78,16 @@ urlpatterns = [
     path('imports/releve-plateforme/', bons.RelevePlateformeView.as_view()),
     # Seule route publique (décision du lot 8) : appelée par Stripe, signature vérifiée par connexion.
     path('webhooks/stripe/<str:jeton>/', bons.StripeWebhookView.as_view()),
+    # Sites web publiés sur GitHub Pages (lot 19, contrat « pro-domicile-pages » I1).
+    path('sites/', sites.SitesView.as_view()),
+    path('sites/<uuid:pk>/', sites.SiteView.as_view()),
+    path('sites/<uuid:pk>/brouillon/', sites.BrouillonView.as_view()),
+    path('sites/<uuid:pk>/medias/', sites.MediasView.as_view()),
+    path('sites/<uuid:pk>/medias/<uuid:mid>/', sites.MediaView.as_view()),
+    path('sites/<uuid:pk>/medias/<uuid:mid>/contenu/', sites.MediaContenuView.as_view()),
+    path('sites/<uuid:pk>/publier/', sites.PublierView.as_view()),
+    path('sites/<uuid:pk>/assistant/', sites.AssistantView.as_view()),
+    path('github/etat/', sites.GithubEtatView.as_view()),
+    path('ai-status/', lab_ai.status_view),
     path('', include(router.urls)),
 ]

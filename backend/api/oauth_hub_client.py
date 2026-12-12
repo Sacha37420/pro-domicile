@@ -19,7 +19,12 @@ MSG_SANS_JETON = 'Synchronisation Google impossible sans votre session : relance
 
 
 class OauthHubErreur(Exception):
-    """Erreur au message fixe et montrable."""
+    """Erreur au message fixe et montrable. `code` : `oauth_hub_indisponible` ou
+    `oauth_hub_non_autorise` (refus 401/403 d'oauth-hub)."""
+
+    def __init__(self, message: str, code: str = 'oauth_hub_indisponible'):
+        super().__init__(message)
+        self.code = code
 
 
 class PasRelie(Exception):
@@ -42,7 +47,8 @@ def _appel(chemin: str, jeton: str) -> dict:
     if not base:
         raise OauthHubErreur(MSG_INDISPONIBLE)
     try:
-        resp = requests.get(f'{base}{chemin}', headers={'Authorization': f'Bearer {jeton}'}, timeout=_TIMEOUT)
+        resp = requests.get(f'{base}{chemin}', headers={'Authorization': f'Bearer {jeton}'}, timeout=_TIMEOUT,
+                            allow_redirects=False)
     except requests.RequestException:
         raise OauthHubErreur(MSG_INDISPONIBLE) from None
     if resp.status_code == 409:
@@ -51,9 +57,9 @@ def _appel(chemin: str, jeton: str) -> dict:
         except ValueError:
             raise PasRelie('') from None
     if resp.status_code == 403:
-        raise OauthHubErreur(MSG_SITE_INACTIF if 'token' in chemin else MSG_NON_AUTORISEE)
+        raise OauthHubErreur(MSG_SITE_INACTIF if 'token' in chemin else MSG_NON_AUTORISEE, 'oauth_hub_non_autorise')
     if resp.status_code in (401,):
-        raise OauthHubErreur(MSG_NON_AUTORISEE)
+        raise OauthHubErreur(MSG_NON_AUTORISEE, 'oauth_hub_non_autorise')
     if resp.status_code != 200:
         logger.warning('oauth-hub : réponse HTTP %s.', resp.status_code)
         raise OauthHubErreur(MSG_INDISPONIBLE)

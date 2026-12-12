@@ -57,6 +57,14 @@ accepte, puis ferme le ticket en citant le commit.
 - **`docker-compose.yml`** : pas de `privileged`, pas de montage hors du dossier, pas d'autre réseau
   que `dev-net`/`sso-net`, pas d'autre port que ceux du projet, chemins Caddy `/pro-domicile` et
   `/pro-domicile-api` seulement. Le déploiement refuse le reste et dit pourquoi.
+- **IA du lab** : `backend/api/lab_ai.py` et `api/management/commands/enregistrer_ia.py` sont des
+  copies **identiques** du gabarit du lab (sha256 vérifiés par `api/tests/test_lab_ai_identite.py`) :
+  ne jamais les modifier ici. Chaque utilisateur paie avec son compte Modal ; une erreur d'IA se rend
+  par `LabAIError.as_dict()`, jamais 500.
+- **Sites publiés sur GitHub (lot 19)** : le jeton GitHub est demandé à oauth-hub à chaque
+  publication et n'est jamais gardé, journalisé ni renvoyé. Tout HTML ou CSS d'un site passe par
+  `api/services/nettoyage.py` ; une règle de nettoyage modifiée se reporte dans
+  `api/tests/nettoyage_cas.json`, table commune avec le frontend.
 
 ## Module — description et installation
 
