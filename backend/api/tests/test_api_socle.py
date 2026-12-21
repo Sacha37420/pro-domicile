@@ -192,6 +192,14 @@ class ClientsApiTests(ApiTestCase):
     def test_delete_adresse(self):
         self.verifier_route('DELETE', f'/api/adresses/{self.adr.pk}/', None, 204)
 
+    def test_delete_adresse_utilisee_par_un_rdv_refusee(self):
+        r = f.rdv(cl=self.cl, adresse=self.adr, statut='cloture')
+        rep = self.pro().delete(f'/api/adresses/{self.adr.pk}/')
+        self.assertEqual(rep.status_code, 409)
+        self.assertEqual(rep.data['utilisations'], ['1 rendez-vous'])
+        r.refresh_from_db()
+        self.assertEqual(r.adresse_id, self.adr.pk)
+
     def test_get_fiche_sante(self):
         FicheSante.objects.create(client=self.cl, allergies='Latex', consentement_explicite=timezone.now())
         self.verifier_route('GET', f'/api/clients/{self.cl.pk}/fiche-sante/')

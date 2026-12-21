@@ -549,6 +549,18 @@ class SeuilsDeFranchiseJamaisCodesEnDurRuleTests(ApiTestCase):
         r = self.pro().get('/api/tva/seuil-franchise/?annee=2026')
         self.assertEqual((r.data['seuil'], r.data['alerte']), (D('50000.00'), False))
 
+    def test_remboursement_total_ne_deduit_pas_deux_fois(self):
+        # Comme services/stripe.ecrire_remboursements : paiement de signe inverse qui corrige
+        # l'origine, puis origine passée à « rembourse ». Voir le rapport de la relecture métier.
+        f.profil()
+        origine = f.paiement(montant='100.00', source='stripe', moyen='carte_en_ligne', quand=le(10, 3),
+                             identifiant_externe='pi_t1')
+        f.paiement(montant='-100.00', source='stripe', moyen='carte_en_ligne', nature='remboursement',
+                   quand=le(12, 3), identifiant_externe='refund-re_t1', corrige=origine)
+        type(origine).objects.filter(pk=origine.pk).update(statut='rembourse')
+        f.paiement(montant='50.00', quand=le(15, 3))
+        self.assertEqual(svc.ca_annee(PRO, 2026), D('50.00'))
+
     def test_seuil_de_l_annee_absent(self):
         f.profil()
         r = self.pro().get('/api/tva/seuil-franchise/?annee=2040')
