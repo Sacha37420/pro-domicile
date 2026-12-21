@@ -61,7 +61,7 @@ import { DateHeurePipe, EurosPipe, depuisSaisie, versSaisie } from '../../shared
           <input id="p-libelle" name="libelle" [(ngModel)]="form.libelle" /></div>
         @if (erreurSaisie()) { <p class="error-msg pleine" role="alert">{{ erreurSaisie() }}</p> }
         <div class="pleine actions">
-          <button class="btn btn-primary" type="submit">Enregistrer</button>
+          <button class="btn btn-primary" type="submit" [disabled]="envoi()">{{ envoi() ? 'Enregistrement…' : 'Enregistrer' }}</button>
           <button class="btn btn-ghost" type="button" (click)="ouvert.set(false)">Annuler</button>
         </div>
       </form>
@@ -81,6 +81,7 @@ import { DateHeurePipe, EurosPipe, depuisSaisie, versSaisie } from '../../shared
   </div>
 
   @if (erreur()) { <p class="error-msg" role="alert">{{ erreur() }}</p> }
+  @if (succes()) { <p class="success-msg" role="status">{{ succes() }}</p> }
   <section class="card">
     @if (!paiements().length && !erreur()) { <p class="empty-msg">Aucun paiement.</p> }
     @if (paiements().length) {
@@ -143,6 +144,9 @@ export class EncaissementsComponent implements OnInit {
   protected suivante = signal(false);
   protected erreur = signal('');
   protected erreurSaisie = signal('');
+  /** Envoi en cours : un paiement est immuable, une double soumission en créerait deux. */
+  protected envoi = signal(false);
+  protected succes = signal('');
   protected ouvert = signal(false);
   protected corrige = signal<Paiement | null>(null);
   protected chaine = signal<VerificationChaine | null>(null);
@@ -171,6 +175,7 @@ export class EncaissementsComponent implements OnInit {
   }
 
   ouvrir(p: Paiement | null): void {
+    this.succes.set('');
     this.corrige.set(p);
     this.form = this.vide();
     if (p) { this.form.moyen = this.moyens.some(m => m.valeur === p.moyen) ? p.moyen : 'autre'; this.form.montant_brut = `-${p.montant_brut}`; }
@@ -179,15 +184,21 @@ export class EncaissementsComponent implements OnInit {
   }
 
   saisir(): void {
+    if (this.envoi()) return;
+    if (!this.form.date) { this.erreurSaisie.set('Indiquez la date et l’heure de l’encaissement.'); return; }
     const montant = this.form.montant_brut.replace(',', '.').replace('−', '-').trim();
     if (!montant || isNaN(Number(montant))) { this.erreurSaisie.set('Indiquez un montant (par exemple 45,00).'); return; }
+    this.envoi.set(true);
     this.api.saisir({
       moyen: this.form.moyen, nature: this.form.nature, montant_brut: montant,
       date_encaissement: depuisSaisie(this.form.date), payeur_nom: this.form.payeur_nom, libelle: this.form.libelle,
       corrige: this.corrige()?.id ?? null,
     }).subscribe({
-      next: () => { this.ouvert.set(false); this.charger(); this.accueil.rafraichirCompteur(); },
-      error: e => this.erreurSaisie.set(messageErreur(e)),
+      next: () => {
+        this.envoi.set(false); this.ouvert.set(false); this.succes.set('Paiement enregistré.');
+        this.charger(); this.accueil.rafraichirCompteur();
+      },
+      error: e => { this.envoi.set(false); this.erreurSaisie.set(messageErreur(e)); },
     });
   }
 

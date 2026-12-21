@@ -467,6 +467,10 @@ def refleter(rdv: RendezVous, version: dict, acces=None) -> None:
 def importer_evenement(connexion: Connexion, e: Evenement) -> str:
     """Rend ce qui a été fait : cree, ignore, regle, deplace, supprime, conflit, inchange."""
     owner, source = connexion.owner_email, SOURCE_RDV.get(connexion.type.slug, 'autre')
+    if e.debut is not None and (e.fin is None or e.fin <= e.debut):
+        # Rappel sans durée (fin = début) ou fin absente : une heure, comme à la lecture iCal. Sinon la
+        # contrainte « fin après début » ferait échouer toute la synchronisation.
+        e.fin = e.debut + timedelta(hours=1)
     # Un événement écrit par l'app (lot 16) garde la source « app » : il est reconnu par son agenda.
     rdv = (RendezVous.objects.filter(owner_email=owner, identifiant_externe=e.id)
            .filter(Q(source=source) | Q(source='app', agenda_externe=e.agenda[:255])).first())
@@ -476,6 +480,9 @@ def importer_evenement(connexion: Connexion, e: Evenement) -> str:
         regle = regle_pour(owner, e.agenda, e.titre)
         client = trouver_client(owner, e)
         statut = 'a_qualifier'
+        if regle is not None and regle.action == 'qualifier_avec_prestation' and regle.prestation_defaut_id \
+                and (regle.prestation_defaut.archivee or not regle.prestation_defaut.active):
+            regle = None  # prestation archivée depuis : le RDV reste à qualifier, la synchro continue
         if regle is not None:
             statut = 'ignore' if regle.action == 'ignorer' else 'prevu'
         rdv = RendezVous.objects.create(

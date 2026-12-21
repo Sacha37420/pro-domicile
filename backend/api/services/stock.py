@@ -156,6 +156,8 @@ def lire_sorties(rdv: RendezVous, sorties) -> list[tuple[Article, Decimal]]:
             raise ValidationError({'sorties_stock': 'Article introuvable.'})
         try:
             q = Decimal(str(item.get('quantite')).replace(',', '.'))
+            if not q.is_finite():  # « NaN », « Infinity » : un refus, pas une erreur 500
+                raise ValueError
         except Exception:
             raise ValidationError({'sorties_stock': f'Quantité invalide pour « {article.nom} ».'})
         if q < 0:
@@ -211,6 +213,8 @@ def inventaire(owner_email: str, comptages) -> dict:
         brut = item.get('quantite', item.get('quantite_comptee'))
         try:
             compte = Decimal(str(brut).replace(',', '.'))
+            if not compte.is_finite():
+                raise ValueError
         except Exception:
             raise ValidationError({'comptages': f'Quantité comptée invalide pour « {article.nom} ».'})
         if compte < 0:

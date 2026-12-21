@@ -155,7 +155,14 @@ def utilisations_variante(variante) -> list[str]:
     return [f'{n} ligne(s) de rendez-vous'] if n else []
 
 
+def utilisations_adresse(adresse) -> list[str]:
+    """« Supprime une adresse non utilisée par un RDV » (cahier, DELETE /api/adresses/{id}/)."""
+    n = RendezVous.objects.filter(adresse=adresse).count()
+    return [f'{n} rendez-vous'] if n else []
+
+
 crochets.RDV_FUTURS_SUIVENT.append(suivre_nouveau_prix)
+crochets.UTILISATIONS_ADRESSE.append(utilisations_adresse)
 crochets.UTILISATIONS_PRESTATION.append(utilisations_prestation)
 crochets.UTILISATIONS_VARIANTE.append(utilisations_variante)
 
