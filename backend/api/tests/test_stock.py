@@ -486,6 +486,17 @@ class StockApiTests(StorageSimule, ApiTestCase):
         self.assertEqual(r.status_code, 400)
 
 
+    def test_inventaire_quantite_non_finie_refusee(self):
+        art = article()
+        achat_valide(art, '1', '12.50')
+        for brut in ('NaN', 'Infinity', '-Infinity'):
+            r = self.pro().post('/api/inventaires/', {'comptages': [{'article': art.pk, 'quantite': brut}]},
+                                format='json')
+            self.assertEqual(r.status_code, 400, brut)
+            self.assertIn('comptages', r.data)
+        self.assertEqual(svc.etat_article(art)[0], D('500'))
+
+
 class PrestationsApiTests(ApiTestCase):
     def test_cout_de_revient(self):
         p = f.prestation()

@@ -644,6 +644,24 @@ class EvenementsImportesAQualifierRuleTests(ApiTestCase):
         self.assertEqual(r.statut, 'prevu')
         self.assertEqual([l.prestation_id for l in r.lignes.all()], [p.pk])
 
+    def test_regle_vers_une_prestation_archivee_ne_bloque_pas_la_synchro(self):
+        p = f.prestation(nom='Soin du visage')
+        RegleImport.objects.create(owner_email=PRO, agenda_source='ical', motif_titre='Soin du visage',
+                                   action='qualifier_avec_prestation', prestation_defaut=p)
+        Prestation.objects.filter(pk=p.pk).update(archivee=True)
+        synchro(connexion(), ics(vevent('e1', 'Martin Julie — Soin du visage', quand()),
+                                 vevent('e2', 'Durand Paul — Massage', quand(heure=14))))
+        r = RendezVous.objects.get(identifiant_externe='e1')
+        self.assertEqual((r.statut, r.lignes.count()), ('a_qualifier', 0))
+        self.assertTrue(RendezVous.objects.filter(identifiant_externe='e2').exists())
+
+    def test_evenement_sans_duree_ne_bloque_pas_la_synchro(self):
+        synchro(connexion(), ics(vevent('e1', 'Rappel', quand(), minutes=0),
+                                 vevent('e2', 'Durand Paul — Massage', quand(heure=14))))
+        r = RendezVous.objects.get(identifiant_externe='e1')
+        self.assertEqual(r.fin - r.debut, timedelta(hours=1))
+        self.assertTrue(RendezVous.objects.filter(identifiant_externe='e2').exists())
+
     def test_regle_inactive_ou_d_un_autre_agenda_ignoree(self):
         RegleImport.objects.create(owner_email=PRO, agenda_source='ical', motif_titre='Réunion', action='ignorer',
                                    active=False)
