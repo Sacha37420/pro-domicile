@@ -401,10 +401,14 @@ def payer(periode: PeriodeTVA, payee_le=None) -> PeriodeTVA:
 
 # ── Seuil de franchise ───────────────────────────────────────────────────────
 def ca_annee(owner_email: str, annee: int) -> Decimal:
-    """CA encaissé de l'année : paiements encaissés, hors utilisations de bons et pourboires."""
+    """CA encaissé de l'année : paiements encaissés, hors utilisations de bons et pourboires.
+
+    Un paiement remboursé (statut `rembourse`) reste compté : son remboursement est un paiement de
+    signe inverse, lui aussi compté, qui vient en déduction (sinon le remboursement serait déduit
+    deux fois et le CA deviendrait négatif)."""
     debut = timezone.make_aware(datetime(annee, 1, 1))
     fin = timezone.make_aware(datetime(annee + 1, 1, 1))
-    qs = Paiement.objects.filter(owner_email=owner_email, statut='encaisse', date_encaissement__gte=debut,
+    qs = Paiement.objects.filter(owner_email=owner_email, statut__in=('encaisse', 'rembourse'), date_encaissement__gte=debut,
                                  date_encaissement__lt=fin).exclude(nature__in=NATURES_HORS_CA)
     return arrondi(sum((p.montant_brut for p in qs.only('montant_brut')), ZERO))
 

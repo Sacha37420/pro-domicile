@@ -6,7 +6,7 @@ import { PrestationsService } from '../../core/prestations.service';
 import { AccueilService } from '../../core/accueil.service';
 import { ContexteService } from '../../core/contexte.service';
 import { champsEnErreur, messageErreur } from '../../core/erreurs';
-import { Article, EcranCloture, MOYENS_MANUELS, Prestation, SortieStock } from '../../core/modeles';
+import { Article, EcranCloture, LIBELLES_STATUT, MOYENS_MANUELS, Prestation, SortieStock } from '../../core/modeles';
 import { StockService } from '../../core/stock.service';
 import { ProfilService } from '../../core/profil.service';
 import { EurosPipe } from '../../shared/format';
@@ -65,8 +65,16 @@ export class ClotureComponent implements OnInit {
   protected ajout: number | null = null;
   protected erreur = signal('');
   protected envoi = signal(false);
+  protected libelleStatut = LIBELLES_STATUT;
   protected total = computed(() => this.lignes().reduce(
     (s, l) => s + Math.max(0, Number(l.prix) * (l.quantite || 0) - Number(l.remise || 0)), 0));
+  /** Déjà réglé pour ce RDV avant la clôture : avance ET paiements déjà affectés hors avance, déduits
+   *  des chiffres du serveur (montant attendu − reste à payer), jamais moins que l'avance payée. */
+  protected dejaPaye = computed(() => {
+    const e = this.ecran();
+    if (!e) return 0;
+    return Math.max(Number(e.avance_payee ?? 0), Number(e.montant_attendu_ttc ?? 0) - Number(e.reste_a_payer ?? 0));
+  });
   protected bonsDispo = computed(() => (this.ecran()?.bons ?? []) as BonUtilisable[]);
   protected bon = signal<{ id: number | null; montant: string }>({ id: null, montant: '' });
   /** Bon cadeau utilisé : moyen de paiement du RDV (pas un encaissement), jamais plus que son solde. */
@@ -74,7 +82,7 @@ export class ClotureComponent implements OnInit {
     const b = this.bon();
     const choisi = this.bonsDispo().find(x => x.id === b.id);
     if (!choisi) return 0;
-    const avantBon = Math.max(0, this.total() - Number(this.ecran()?.avance_payee ?? 0));
+    const avantBon = Math.max(0, this.total() - this.dejaPaye());
     return b.montant ? Number(b.montant.replace(',', '.')) || 0 : Math.min(Number(choisi.solde), avantBon);
   });
   /** Sorties de stock : proposées par le serveur ; envoyées seulement si l'utilisateur les a corrigées
@@ -84,7 +92,7 @@ export class ClotureComponent implements OnInit {
   protected stockActif = signal(true);
   protected articles = signal<Article[]>([]);
   protected ajoutProduit: number | null = null;
-  protected reste = computed(() => Math.max(0, this.total() - Number(this.ecran()?.avance_payee ?? 0) - this.montantBon()));
+  protected reste = computed(() => Math.max(0, this.total() - this.dejaPaye() - this.montantBon()));
 
   protected get id(): number { return Number(this.route.snapshot.paramMap.get('id')); }
 

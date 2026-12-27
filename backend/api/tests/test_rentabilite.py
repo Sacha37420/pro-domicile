@@ -50,6 +50,31 @@ def mensuel(c, mois=NOV, ca=D('0'), franchise=False):
     return svc.montant_mensuel(c, mois, ca, franchise)[0].quantize(D('0.01'))
 
 
+
+class CommissionDuVersementTests(TestCase):
+    """Coût de revient : commission du canal + frais de paiement affectés. Les frais d'un versement de
+    plateforme (sa commission) ne s'ajoutent pas une seconde fois à la commission du canal."""
+
+    def test_commission_d_un_versement_comptee_une_fois(self):
+        profil()
+        c = f.canal(nom='Plateforme test', type='plateforme', commission_pourcentage=D('20'))
+        r = rdv_cloture(prix='120.00', canal=c)
+        ctx = svc.Contexte(PRO)
+        avant = svc.variables_rdv(r, ctx)
+        p = f.paiement(montant='120.00', nature='versement_plateforme', moyen='virement', frais_prestataire=D('24.00'))
+        f.affectation(p, r, frais_affectes=D('24.00'))
+        apres = svc.variables_rdv(r, ctx)
+        self.assertGreater(avant['commission'], D('0'))
+        self.assertEqual((apres['commission'], apres['frais']), (avant['commission'], D('0')))
+
+    def test_frais_d_un_paiement_par_carte_toujours_comptes(self):
+        profil()
+        c = f.canal(nom='Direct test', commission_pourcentage=D('0'))
+        r = rdv_cloture(prix='120.00', canal=c)
+        p = f.paiement(montant='120.00', moyen='carte_en_ligne', source='stripe', frais_prestataire=D('1.95'))
+        f.affectation(p, r, frais_affectes=D('1.95'))
+        self.assertEqual(svc.variables_rdv(r, svc.Contexte(PRO))['frais'], D('1.95'))
+
 # ── Modèle ───────────────────────────────────────────────────────────────────
 class ChargeFixeModelTests(RefusMixin, TestCase):
     def test_creation_valide(self):

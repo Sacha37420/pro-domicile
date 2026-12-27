@@ -83,7 +83,7 @@
         @if (proposee(); as p) {
           <p class="mute">
             Avance payée : {{ p.montant | euros }} ({{ p.nature_avance === 'acompte' ? 'acompte' : 'arrhes' }}).
-            {{ p.dans_delai_sans_frais ? 'Dans' : 'Hors' }} du délai d'annulation sans frais ({{ p.delai_heures }} h).
+            {{ p.dans_delai_sans_frais ? 'Dans le' : 'Hors du' }} délai d'annulation sans frais ({{ p.delai_heures }} h).
             Issue proposée : <strong>{{ libIssue[p.issue_proposee] }}</strong>.
           </p>
         }

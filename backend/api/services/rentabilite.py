@@ -200,7 +200,11 @@ def variables_rdv(rdv, ctx, prix=None) -> dict:
                    max(ZERO, Decimal(prix[l.prestation_id]) * l.quantite - l.remise) for l, _ in lignes), ZERO)
         brute = (ttc * rdv.canal.commission_pourcentage / 100 + rdv.canal.commission_fixe) if ttc else ZERO
         commission = hors_taxe(brute, rdv.canal.taux_tva_commission, ctx.franchise)
-    frais = Affectation.objects.filter(rendez_vous=rdv, validee=True).aggregate(s=Sum('frais_affectes'))['s'] or ZERO
+    affectations = Affectation.objects.filter(rendez_vous=rdv, validee=True)
+    if rdv.canal is not None:
+        # Les frais d'un versement de plateforme SONT la commission du canal, déjà comptée ci-dessus.
+        affectations = affectations.exclude(paiement__nature='versement_plateforme')
+    frais = affectations.aggregate(s=Sum('frais_affectes'))['s'] or ZERO
     d = deplacement_du_rdv(rdv)
     trajet = max(ZERO, d['cout_certain'] - cout_temps(int(d['minutes']), ctx.profil))  # le temps n'est pas de l'argent
     risque = d['cout_risque_attendu'] if ctx.avec_risque else ZERO

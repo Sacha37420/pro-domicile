@@ -221,7 +221,10 @@ crochets.CLOTURE_EFFETS.append(effets_cloture)
 def encaisse_du_jour(owner_email: str, jour) -> Decimal:
     from .rdv import bornes_du_jour
     debut, fin = bornes_du_jour(jour)
-    return (Paiement.objects.filter(owner_email=owner_email, statut='encaisse', date_encaissement__gte=debut,
+    # Un paiement remboursé a bien été encaissé ce jour-là ; son remboursement (signe inverse) est
+    # compté au jour où il a lieu.
+    return (Paiement.objects.filter(owner_email=owner_email, statut__in=('encaisse', 'rembourse'),
+                                    date_encaissement__gte=debut,
                                     date_encaissement__lt=fin).exclude(nature='vente_bon_cadeau')
             .aggregate(s=Sum('montant_brut'))['s'] or ZERO)
 

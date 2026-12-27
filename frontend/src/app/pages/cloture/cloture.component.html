@@ -30,7 +30,7 @@
 
     @if (ecran(); as ec) {
       @if (!ec.cloturable) {
-        <p class="error-msg bandeau">Ce rendez-vous ne peut pas être clôturé dans son état actuel ({{ ec.statut }}).</p>
+        <p class="error-msg bandeau">Ce rendez-vous ne peut pas être clôturé dans son état actuel ({{ libelleStatut[ec.statut] || ec.statut }}).</p>
       }
       <section class="card">
         @switch (etape()) {
@@ -104,6 +104,7 @@
             }
             <dl class="infos">
               <dt>Avance déjà payée</dt><dd class="mono">{{ ec.avance_payee | euros }}</dd>
+              @if (dejaPaye() > +ec.avance_payee) { <dt>Déjà payé hors avance</dt><dd class="mono">{{ dejaPaye() - +ec.avance_payee | euros }}</dd> }
               @if (bon().id) { <dt>Bon cadeau</dt><dd class="mono">{{ montantBon() | euros }}</dd> }
               <dt>Reste à payer</dt><dd class="mono">{{ reste() | euros }}</dd>
             </dl>
@@ -143,6 +144,7 @@
             <dl class="infos">
               <dt>Total TTC</dt><dd class="mono">{{ total() | euros }}</dd>
               <dt>Avance payée déduite</dt><dd class="mono">{{ ec.avance_payee | euros }}</dd>
+              @if (dejaPaye() > +ec.avance_payee) { <dt>Déjà payé hors avance</dt><dd class="mono">{{ dejaPaye() - +ec.avance_payee | euros }}</dd> }
               @if (bon().id) { <dt>Bon cadeau</dt><dd class="mono">{{ montantBon() | euros }}</dd> }
               <dt>Payé à la clôture</dt><dd class="mono">{{ payeMaintenant() | euros }}</dd>
               <dt>Reste à payer</dt><dd class="mono">{{ Math.max(0, reste() - payeMaintenant()) | euros }}</dd>

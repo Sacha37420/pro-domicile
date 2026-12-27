@@ -81,7 +81,7 @@ import { EurosPipe, HeurePipe, JourPipe } from '../../shared/format';
         <h2 id="t-traiter" class="titre-carte">À traiter</h2>
         <p class="chiffre mono">{{ d.a_traiter }}</p>
         <p class="mute">{{ d.a_traiter ? 'élément(s) demandent votre attention : RDV à qualifier, RDV passés à clôturer…' : 'Rien en attente.' }}</p>
-        <a class="btn btn-ghost" routerLink="/agenda">Voir l'agenda</a>
+        <a class="btn btn-ghost" routerLink="/a-traiter">Voir les éléments à traiter</a>
       </section>
     </div>
   }

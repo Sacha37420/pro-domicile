@@ -10,13 +10,21 @@ export function messageErreur(err: unknown): string {
     const morceaux: string[] = [];
     for (const [champ, valeur] of Object.entries(data)) {
       const texte = aplatir(valeur);
-      if (texte) morceaux.push(champ === 'non_field_errors' || champ === 'detail' ? texte : `${champ} : ${texte}`);
+      if (texte) morceaux.push(champ === 'non_field_errors' || champ === 'detail' ? texte : `${libelleChamp(champ)} : ${texte}`);
     }
     if (morceaux.length) return morceaux.join(' — ');
   }
+  if (err.status === 401) return 'Votre session a expiré : reconnectez-vous, puis réessayez.';
   if (err.status === 403) return 'Action non autorisée.';
-  if (err.status === 404) return 'Élément introuvable.';
-  return `Erreur ${err.status}.`;
+  if (err.status === 404) return 'Élément introuvable : il a peut-être été supprimé, actualisez la page.';
+  if (err.status === 413) return 'Fichier ou contenu trop volumineux.';
+  return 'Le serveur n’a pas pu traiter la demande : réessayez dans un instant.';
+}
+
+/** Nom de champ d'API lisible (« prix_ttc » → « Prix ttc ») : jamais le nom brut à l'écran. */
+function libelleChamp(champ: string): string {
+  const t = champ.replace(/_/g, ' ').trim();
+  return t ? t.charAt(0).toUpperCase() + t.slice(1) : t;
 }
 
 /** Champs en erreur (clés de premier niveau), pour revenir à la bonne étape d'un assistant. */
