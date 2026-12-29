@@ -52,7 +52,7 @@ export class AgendaComponent implements OnInit {
   protected erreurCreation = signal('');
   protected envoi = signal(false);
   protected nouveau = { client: null as number | null, prestation: null as number | null, variante: null as number | null,
-    debut: '', fin: '', commentaire: '' };
+    debut: '', fin: '', commentaire: '', qualifier: true };
 
   ngOnInit(): void {
     this.charger();
@@ -107,7 +107,8 @@ export class AgendaComponent implements OnInit {
   ouvrirFormulaire(jour?: Date, heure?: number): void {
     const d = jour ? new Date(jour) : new Date();
     d.setHours(heure ?? 9, 0, 0, 0);
-    this.nouveau = { client: null, prestation: null, variante: null, debut: versSaisie(d), fin: '', commentaire: '' };
+    this.nouveau = { client: null, prestation: null, variante: null, debut: versSaisie(d), fin: '', commentaire: '',
+      qualifier: true };
     this.avertissements.set([]);
     this.erreurCreation.set('');
     this.formulaireOuvert.set(true);
@@ -141,6 +142,7 @@ export class AgendaComponent implements OnInit {
     this.envoi.set(true);
     const corps: Record<string, unknown> = {
       client: this.nouveau.client, debut: depuisSaisie(this.nouveau.debut), commentaire: this.nouveau.commentaire,
+      qualifier: this.nouveau.qualifier,
     };
     if (this.nouveau.fin) corps['fin'] = depuisSaisie(this.nouveau.fin);
     if (this.nouveau.prestation) {

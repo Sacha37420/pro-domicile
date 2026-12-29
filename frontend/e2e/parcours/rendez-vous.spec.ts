@@ -19,10 +19,8 @@ async function rendezVous(api: Appel, delta: number, prix: string, champs: objec
   const client = await api('POST', 'clients/', { prenom: 'Alice', nom: unique('Cliente') });
   const p = await api('POST', 'prestations/', { nom: prestation, duree_minutes: 60, prix_ttc: prix, taux_tva: '20' });
   const rdv = await api<{ id: number; code_reference: string }>('POST', 'rdv/', {
-    client: client.id, debut: `${jour(delta)}T14:00:00+01:00`, prestations: [{ prestation: p.id }], ...champs,
+    client: client.id, debut: `${jour(delta)}T14:00:00+01:00`, prestations: [{ prestation: p.id }], qualifier: true, ...champs,
   });
-  // Tout rendez-vous naît « à qualifier » (cahier des charges, cycle de vie) : ni clôture ni annulation avant.
-  await api('POST', `rdv/${rdv.id}/qualifier/`, {});
   return { ...rdv, prestation };
 }
 
@@ -61,10 +59,9 @@ test('un nouveau client prend rendez-vous : la fin, le montant et l’avance se 
   await expect(valeur(page, 'Attendu TTC')).toHaveText('45,00 €');
   await expect(valeur(page, 'Avance demandée')).toHaveText('13,50 € arrhes');
 
-  // Un rendez-vous naît « à qualifier » : le professionnel le valide, sans ajouter de prestation.
-  await expect(statut(page)).toHaveText('À qualifier');
-  await page.getByRole('button', { name: 'Qualifier', exact: true }).click();
+  // Saisi par le professionnel, il est qualifié d'emblée : aucun second geste.
   await expect(statut(page)).toHaveText('Prévu');
+  await expect(page.getByRole('button', { name: 'Qualifier', exact: true })).toHaveCount(0);
 
   // Relu du serveur, pas gardé par l'écran.
   await page.reload();
@@ -72,6 +69,21 @@ test('un nouveau client prend rendez-vous : la fin, le montant et l’avance se 
   await expect(statut(page)).toHaveText('Prévu');
   await expect(page.getByRole('row').filter({ hasText: prestation })).toContainText('45,00 €');
   await expect(valeur(page, 'Avance demandée')).toHaveText('13,50 € arrhes');
+
+  // Il peut aussi remettre la qualification à plus tard, puis la faire depuis la fiche.
+  await ouvrir(page, 'agenda');
+  await page.getByRole('button', { name: 'Nouveau rendez-vous', exact: true }).click();
+  await page.getByLabel('Client', { exact: true }).selectOption({ label: `Jeanne ${nom}` });
+  await page.getByLabel('Prestation', { exact: true }).selectOption({ label: `${prestation} (60 min)` });
+  await page.getByLabel('Début', { exact: true }).fill(`${jour(3)}T10:00`);
+  await page.getByLabel('Statut', { exact: true }).selectOption({ label: 'À qualifier plus tard' });
+  await page.getByRole('button', { name: 'Enregistrer', exact: true }).click();
+  await expect(page).toHaveURL(/\/rdv\/\d+$/);
+  await expect(statut(page)).toHaveText('À qualifier');
+  await page.getByRole('button', { name: 'Qualifier', exact: true }).click();
+  await expect(statut(page)).toHaveText('Prévu');
+  await page.reload();
+  await expect(statut(page)).toHaveText('Prévu');
   surveillance.verifier();
 });
 

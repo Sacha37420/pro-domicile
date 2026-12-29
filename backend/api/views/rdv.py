@@ -83,7 +83,11 @@ class RendezVousViewSet(ProViewSet):
         prestations = donnees.pop('prestations', [])
         if 'debut' not in donnees:
             raise ValidationError({'debut': 'Ce champ est obligatoire.'})
-        rdv = svc.creer_rdv(self.acces().owner_email, donnees, prestations)
+        a_qualifier_maintenant = donnees.pop('qualifier', False)
+        with transaction.atomic():
+            rdv = svc.creer_rdv(self.acces().owner_email, donnees, prestations)
+            if a_qualifier_maintenant:
+                rdv = svc.qualifier(rdv, self.acces())
         signaler(rdv)  # règle « Écriture vers l'agenda quand l'app fait foi »
         return self._rendu(rdv, status.HTTP_201_CREATED)
 

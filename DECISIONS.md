@@ -990,3 +990,11 @@ Choix laissés ouverts par le contrat du chantier `pro-domicile-pages` (v1, § 8
   adresse est refusé par le nettoyage. Le HTML gardé est rendu nettoyé.
 - **Taille des requêtes** : `DATA_UPLOAD_MAX_MEMORY_SIZE` = 50 Mo (un brouillon de 30 pages tient
   dans une requête).
+
+## D25 — Qualifier un RDV à la saisie (2026-12-29, décision du professionnel)
+
+- `POST /api/rdv/` accepte `qualifier` (booléen, facultatif). Vrai : le RDV passe de « à qualifier » à
+  « prévu » dans la même transaction, par la même transition que `POST /api/rdv/{id}/qualifier/`.
+  Absent ou faux : il reste « à qualifier », comme avant.
+- Le formulaire de l'agenda propose « Prévu » (présélectionné) ou « À qualifier plus tard ».
+- `PATCH` avec `qualifier` est refusé (400). Les RDV importés d'un agenda ne changent pas.
