@@ -1,4 +1,5 @@
 import { Injectable, inject } from '@angular/core';
+import { map } from 'rxjs/operators';
 import { Api } from './api';
 import { ModelePrestation, Page, PartageComptable, ProfilPro, TypeConnecteur } from './modeles';
 
@@ -11,7 +12,9 @@ export class ProfilService {
 
   lire() { return this.api.get<ProfilPro>('profil/'); }
   enregistrer(p: Partial<ProfilPro>) { return this.api.put<ProfilPro>('profil/', p); }
-  prestationsProposees() { return this.api.get<ModelePrestation[]>('profil/prestations-proposees/'); }
+  prestationsProposees() {
+    return this.api.get<{ modeles: ModelePrestation[] }>('profil/prestations-proposees/').pipe(map(r => r.modeles));
+  }
 
   listerPartages() { return this.api.get<Page<PartageComptable>>('partages-comptable/'); }
   /** Partages où je suis la comptable invitée (appel en mon nom propre). */
