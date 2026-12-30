@@ -61,8 +61,8 @@ class RendezVousStateTests(ApiTestCase):
         self.refusee_au_non_proprietaire(['prevu', 'confirme', 'effectue'], 'cloturer')
 
     def test_vers_annule(self):
-        self.permise(['prevu', 'confirme'], 'annuler', 'annule')
-        self.refusee_au_non_proprietaire(['prevu', 'confirme'], 'annuler')
+        self.permise(['a_qualifier', 'prevu', 'confirme'], 'annuler', 'annule')
+        self.refusee_au_non_proprietaire(['a_qualifier', 'prevu', 'confirme'], 'annuler')
 
     def test_annulation_par_l_agenda(self):
         # Transition du job sync_agendas (lot 16) : a_qualifier, prevu, confirme → annule.

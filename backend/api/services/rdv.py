@@ -23,7 +23,7 @@ TRANSITIONS = {
     'confirmer': ({'prevu'}, 'confirme'),
     'effectuer': ({'confirme'}, 'effectue'),
     'cloturer': ({'prevu', 'confirme', 'effectue'}, 'cloture'),
-    'annuler': ({'prevu', 'confirme'}, 'annule'),
+    'annuler': ({'a_qualifier', 'prevu', 'confirme'}, 'annule'),
     'non_honore': ({'prevu', 'confirme'}, 'non_honore'),
     'rouvrir': ({'cloture'}, 'effectue'),
     # Réservée au job sync_agendas (événement supprimé de l'agenda externe).
