@@ -70,6 +70,8 @@ class RendezVousSerializer(ProSerializer):
     liens_possedes = {'client': 'owner_email', 'adresse': 'client__owner_email', 'canal': 'owner_email'}
     fin = serializers.DateTimeField(required=False)
     prestations = PrestationDemandeeSerializer(many=True, write_only=True, required=False)
+    # À la création seulement : le professionnel qualifie le RDV qu'il saisit lui-même (statut « prévu »).
+    qualifier = serializers.BooleanField(write_only=True, required=False)
     lignes = LigneRdvSerializer(many=True, read_only=True)
     client_nom = serializers.SerializerMethodField()
     adresse_texte = serializers.SerializerMethodField()
@@ -84,7 +86,8 @@ class RendezVousSerializer(ProSerializer):
         fields = ['id', 'code_reference', 'debut', 'fin', 'statut', 'source', 'identifiant_externe',
                   'agenda_externe', 'titre_externe', 'avance_demandee', 'nature_avance', 'commentaire', 'synchronise_le',
                   'modifie_dans_app_le', 'client', 'client_nom', 'adresse', 'adresse_texte', 'canal', 'canal_nom',
-                  'lignes', 'prestations', 'montant_attendu_ttc', 'avance_payee', 'commission_attendue', 'annulation']
+                  'lignes', 'prestations', 'qualifier', 'montant_attendu_ttc', 'avance_payee', 'commission_attendue',
+                  'annulation']
         read_only_fields = ['code_reference', 'statut', 'source', 'identifiant_externe', 'agenda_externe',
                             'titre_externe', 'synchronise_le', 'modifie_dans_app_le']
         extra_kwargs = {'avance_demandee': {'required': False}}
@@ -116,6 +119,9 @@ class RendezVousSerializer(ProSerializer):
             raise serializers.ValidationError(
                 {'statut': 'Le statut ne se modifie pas directement : utilisez les actions '
                            '(qualifier, confirmer, effectuer, clôturer, annuler, non honoré, rouvrir).'})
+        if 'qualifier' in attrs and self.instance is not None:
+            raise serializers.ValidationError(
+                {'qualifier': 'Un rendez-vous existant se qualifie par POST /api/rdv/{id}/qualifier/.'})
         if 'code_reference' in self.initial_data and self.instance is not None \
                 and self.initial_data['code_reference'] != self.instance.code_reference:
             raise serializers.ValidationError({'code_reference': 'Le code de référence ne se modifie jamais.'})

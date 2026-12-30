@@ -52,6 +52,13 @@
           <label for="n-fin">Fin (facultatif si une prestation est choisie)</label>
           <input id="n-fin" name="fin" type="datetime-local" [(ngModel)]="nouveau.fin" />
         </div>
+        <div class="form-group">
+          <label for="n-statut">Statut</label>
+          <select id="n-statut" name="qualifier" [(ngModel)]="nouveau.qualifier">
+            <option [ngValue]="true">Prévu</option>
+            <option [ngValue]="false">À qualifier plus tard</option>
+          </select>
+        </div>
         <div class="form-group pleine">
           <label for="n-commentaire">Commentaire (visible de vous seule)</label>
           <textarea id="n-commentaire" name="commentaire" [(ngModel)]="nouveau.commentaire"></textarea>

@@ -4,6 +4,7 @@ from decimal import Decimal
 
 from django.utils import timezone
 
+from ..models import RendezVous
 from . import fabrique as f
 from .outils import ApiTestCase, resultats
 
@@ -47,6 +48,30 @@ class RendezVousApiTests(ApiTestCase):
         self.assertIn('fin', rep.data)
         self.assertEqual(rep.data['fin'][:16], (debut + timedelta(minutes=60)).astimezone(
             timezone.get_current_timezone()).isoformat()[:16])
+
+    def test_creation_qualifiee_a_la_saisie(self):
+        corps = {'client': self.cl.pk, 'debut': (timezone.now() + timedelta(days=2)).isoformat(),
+                 'prestations': [{'prestation': self.p.pk}]}
+        rep = self.pro().post('/api/rdv/', {**corps, 'qualifier': True}, format='json')
+        self.assertEqual(rep.status_code, 201, rep.data)
+        self.assertEqual(rep.data['statut'], 'prevu')
+        self.assertNotIn('qualifier', rep.data)
+        self.assertEqual(len(rep.data['lignes']), 1)
+        rdv = RendezVous.objects.get(pk=rep.data['id'])
+        self.assertEqual(rdv.statut, 'prevu')
+        # Déjà qualifié : absent de « À traiter », et la clôture ne demande pas d'autre étape.
+        self.assertEqual(self.pro().get('/api/a-traiter/?type=rdv_a_qualifier').data['total'], 0)
+        self.assertEqual(self.pro().post(f'/api/rdv/{rdv.pk}/qualifier/', {}, format='json').status_code, 409)
+        # Refusé explicitement : le RDV reste à qualifier.
+        rep = self.pro().post('/api/rdv/', {**corps, 'qualifier': False}, format='json')
+        self.assertEqual((rep.status_code, rep.data['statut']), (201, 'a_qualifier'))
+
+    def test_qualifier_ne_passe_pas_par_la_modification(self):
+        r = self.nouveau('a_qualifier')
+        rep = self.pro().patch(f'/api/rdv/{r.pk}/', {'qualifier': True}, format='json')
+        self.assertEqual(rep.status_code, 400)
+        r.refresh_from_db()
+        self.assertEqual(r.statut, 'a_qualifier')
 
     def test_creation_sans_fin_ni_prestation_refusee(self):
         rep = self.pro().post('/api/rdv/', {'client': self.cl.pk, 'debut': timezone.now().isoformat()},
