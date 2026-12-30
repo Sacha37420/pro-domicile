@@ -998,3 +998,10 @@ Choix laissés ouverts par le contrat du chantier `pro-domicile-pages` (v1, § 8
   Absent ou faux : il reste « à qualifier », comme avant.
 - Le formulaire de l'agenda propose « Prévu » (présélectionné) ou « À qualifier plus tard ».
 - `PATCH` avec `qualifier` est refusé (400). Les RDV importés d'un agenda ne changent pas.
+
+## D26 — Annuler un RDV « à qualifier » (2026-12-30, décision du professionnel)
+
+- `POST /api/rdv/{id}/annuler/` est permis depuis « à qualifier », avec les mêmes effets que depuis
+  « prévu » : annulation enregistrée, sort de l'avance, événement retiré de l'agenda quand l'app fait
+  foi. L'écran le proposait déjà (D10), le serveur répondait 409.
+- « Ignorer » reste le geste pour un événement importé qui n'est pas un rendez-vous.

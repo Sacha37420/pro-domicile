@@ -161,6 +161,16 @@ class EcritureVersLAgendaQuandLAppFaitFoiRuleTests(EnvoisMixin, ApiTestCase):
         self.executer([Reponse(204)])
         self.assertEqual(self.appels[0][:2], ('DELETE', f'{ag.GOOGLE}/calendars/pro%40group.calendar.google.com/events/evt-7'))
 
+    def test_annuler_un_rdv_a_qualifier_importe_retire_l_evenement(self):
+        fait_foi('app')
+        connexion()
+        rdv = f.rdv(statut='a_qualifier', source='google', identifiant_externe='g8', agenda_externe=AGENDA)
+        rep = self.pro().post(f'/api/rdv/{rdv.pk}/annuler/', {'initiative': 'client'}, format='json')
+        self.assertEqual((rep.status_code, rep.data['statut']), (200, 'annule'))
+        self.assertEqual(rep.data['annulation']['initiative'], 'client')
+        self.executer([Reponse(204)])
+        self.assertEqual(self.appels[0][:2], ('DELETE', f'{ag.GOOGLE}/calendars/pro%40group.calendar.google.com/events/g8'))
+
     def test_outlook_ecrit_par_microsoft_graph(self):
         fait_foi('app')
         connexion(slug='outlook', ecriture='CAL-1')

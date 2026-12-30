@@ -215,3 +215,23 @@ test('quand le professionnel annule, les arrhes reçues sont restituées au doub
   await expect(page.getByRole('row').filter({ hasText: rdv.code_reference })).toContainText('Restituées au double');
   surveillance.verifier();
 });
+
+test('un client annule avant que le rendez-vous soit qualifié : l’annulation est acceptée', async ({ page }) => {
+  const surveillance = surveiller(page);
+  const api = await ouvrirAvecApi(page);
+  await profil(api);
+  const rdv = await rendezVous(api, 6, '50.00', { qualifier: false });
+
+  await ouvrir(page, `rdv/${rdv.id}`);
+  await expect(statut(page)).toHaveText('À qualifier');
+  await page.getByRole('button', { name: 'Annuler le rendez-vous' }).click();
+  const annulation = page.getByRole('region', { name: 'Annuler le rendez-vous' });
+  await annulation.getByRole('radio', { name: 'Le client' }).check();
+  await annulation.getByRole('button', { name: /^Confirmer/ }).click();
+  await expect(statut(page)).toHaveText('Annulé');
+
+  await page.reload();
+  await expect(statut(page)).toHaveText('Annulé');
+  await expect(page.getByText(/Annulé à l'initiative du client/)).toBeVisible();
+  surveillance.verifier();
+});

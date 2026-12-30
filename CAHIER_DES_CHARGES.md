@@ -371,7 +371,7 @@ Pivot de l'application. Un seul geste par RDV : la clôture (prestations faites,
   - transition prevu → confirme par owner (action `POST /api/rdv/{id}/confirmer/`)
   - transition confirme → effectue par owner (action `POST /api/rdv/{id}/effectuer/`)
   - transition prevu, confirme, effectue → cloture par owner (action `POST /api/rdv/{id}/cloturer/`) ; effets : passage_implicite:effectue, stock:sortie_produits_consommes, paiement:rattacher, avance:deduire, bon_cadeau:utiliser
-  - transition prevu, confirme → annule par owner (action `POST /api/rdv/{id}/annuler/`) ; effets : Annulation:creer
+  - transition a_qualifier, prevu, confirme → annule par owner (action `POST /api/rdv/{id}/annuler/`) ; effets : Annulation:creer
   - transition a_qualifier, prevu, confirme → annule par owner (action `job:sync_agendas`) ; effets : TraceAgenda:supprime, Annulation:creer_si_avance
   - transition prevu, confirme → non_honore par owner (action `POST /api/rdv/{id}/non-honore/`)
   - transition cloture → effectue par owner (action `POST /api/rdv/{id}/rouvrir/`) ; effets : log:ReouvertureRdv
