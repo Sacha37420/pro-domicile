@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { Api } from './api';
 import {
   DiagnosticSources,
-  Affectation, Annulation, AnnulationProposee, ElementATraiter, Facture, Page, Paiement, Rapprochement, Reservation,
+  Affectation, AvisEnvoi, Annulation, AnnulationProposee, ElementATraiter, Facture, Page, Paiement, Rapprochement, Reservation,
   VerificationChaine,
 } from './modeles';
 
@@ -62,7 +62,7 @@ export class FacturesService {
   modifier(id: number, f: Partial<Facture>) { return this.api.patch<Facture>(`factures/${id}/`, f); }
   supprimer(id: number) { return this.api.delete(`factures/${id}/`); }
   emettre(id: number, envoyer_email = false) {
-    return this.api.post<{ numero: string; statut: string; pdf: string | null; message: string }>(`factures/${id}/emettre/`, { envoyer_email });
+    return this.api.post<{ numero: string; statut: string; pdf: string | null } & AvisEnvoi>(`factures/${id}/emettre/`, { envoyer_email });
   }
   avoir(id: number) { return this.api.post<{ avoir: number }>(`factures/${id}/avoir/`); }
   pdf(id: number) { return this.api.blob(`factures/${id}/pdf/`); }

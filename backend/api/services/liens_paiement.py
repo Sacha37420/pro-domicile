@@ -8,13 +8,14 @@ import uuid
 from datetime import timedelta
 from decimal import Decimal
 
-from django.core.mail import send_mail
 from django.db import transaction
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
 from ..erreurs import Conflit
+from ..lab_mail import LabMailError
 from ..models import Connexion, LienPaiement, ProfilPro, RendezVous
+from . import emails
 from . import stripe as svc_stripe
 
 ZERO = Decimal('0')
@@ -56,9 +57,23 @@ def _metadonnees(prefixe: str, rdv: RendezVous, nature: str) -> dict:
             f'{prefixe}[nature]': nature}
 
 
+def creer_lien(rdv: RendezVous, nature: str | None = None, montant=None, envoyer_email=False, request=None) -> dict:
+    """POST /api/rdv/{id}/lien-paiement/ : refusé si le RDV est clôturé ou annulé, ou sans Stripe connecté.
+
+    Le lien est validé en base avant l'envoi : si l'email échoue, il reste créé et rendu (`envoye_le`
+    vide, raison dans `message`)."""
+    lien = _creer(rdv, nature, montant, envoyer_email)
+    avis = {}
+    if envoyer_email:
+        try:
+            envoyer(lien, request)
+        except LabMailError as exc:
+            avis = emails.avis(exc)
+    return {**reponse(lien), 'message': '', **avis}
+
+
 @transaction.atomic
-def creer_lien(rdv: RendezVous, nature: str | None = None, montant=None, envoyer_email=False) -> dict:
-    """POST /api/rdv/{id}/lien-paiement/ : refusé si le RDV est clôturé ou annulé, ou sans Stripe connecté."""
+def _creer(rdv: RendezVous, nature, montant, envoyer_email) -> LienPaiement:
     from .rdv import reste_a_payer
     rdv = RendezVous.objects.select_for_update().select_related('client').get(pk=rdv.pk)
     if rdv.statut in STATUTS_REFUSES:
@@ -97,11 +112,8 @@ def creer_lien(rdv: RendezVous, nature: str | None = None, montant=None, envoyer
         'payment_intent_data[description]': nom[:1000],
         **_metadonnees('metadata', rdv, nature), **_metadonnees('payment_intent_data[metadata]', rdv, nature),
     }, f'lien-{idem}')
-    obj = LienPaiement.objects.create(owner_email=rdv.owner_email, rendez_vous=rdv, nature=nature, montant=montant,
-                                      identifiant_stripe=str(lien['id'])[:255], url=lien['url'], cree_le=timezone.now())
-    if envoyer_email:
-        envoyer(obj)
-    return reponse(obj)
+    return LienPaiement.objects.create(owner_email=rdv.owner_email, rendez_vous=rdv, nature=nature, montant=montant,
+                                       identifiant_stripe=str(lien['id'])[:255], url=lien['url'], cree_le=timezone.now())
 
 
 def reponse(lien: LienPaiement) -> dict:
@@ -109,19 +121,19 @@ def reponse(lien: LienPaiement) -> dict:
             'envoye_le': lien.envoye_le, 'cree_le': lien.cree_le}
 
 
-def envoyer(lien: LienPaiement) -> None:
-    """Envoie le lien au client par email (send_mail de Django ; compte réglé dans lab-admin)."""
+def envoyer(lien: LienPaiement, request=None) -> None:
+    """Envoie le lien au client par email. Un échec lève `LabMailError` et laisse `envoye_le` inchangé."""
     rdv = lien.rendez_vous
     if not rdv.client.email:
         raise ValidationError({'envoyer_email': 'Ce client n’a pas d’email : copiez le lien et envoyez-le autrement.'})
     profil = ProfilPro.objects.filter(owner_email=rdv.owner_email).first()
     titre, texte = TEXTES_NATURE[lien.nature]
     quand = timezone.localtime(rdv.debut)
-    send_mail(subject=f'{titre} pour votre rendez-vous du {quand:%d/%m/%Y}',
-              message=(f'Bonjour,\n\nVoici le lien pour régler {titre.lower()} de {lien.montant} € pour votre rendez-vous '
-                       f'du {quand:%d/%m/%Y à %H:%M} (référence {rdv.code_reference}) :\n{lien.url}\n\n{texte}\n\n'
-                       f'{(profil.raison_sociale if profil and profil.raison_sociale else "")}'),
-              from_email=None, recipient_list=[rdv.client.email])
+    emails.envoyer_au_client(
+        profil, rdv.owner_email, rdv.client.email, f'{titre} pour votre rendez-vous du {quand:%d/%m/%Y}',
+        (f'Bonjour,\n\nVoici le lien pour régler {titre.lower()} de {lien.montant} € pour votre rendez-vous '
+         f'du {quand:%d/%m/%Y à %H:%M} (référence {rdv.code_reference}) :\n{lien.url}\n\n{texte}\n\n'
+         f'{(profil.raison_sociale if profil and profil.raison_sociale else "")}'), request)
     lien.envoye_le = timezone.now()
     lien.save(update_fields=['envoye_le'])
 

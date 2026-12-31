@@ -1,11 +1,14 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { Observable } from 'rxjs';
 import { RouterLink } from '@angular/router';
 import { AccueilService } from '../../core/accueil.service';
 import { messageErreur } from '../../core/erreurs';
-import { BADGE_GRAVITE, ElementATraiter, lienAide } from '../../core/modeles';
+import { AvisEnvoi, BADGE_GRAVITE, ElementATraiter, LienPaiement, lienAide } from '../../core/modeles';
 import { PaiementsService } from '../../core/paiements.service';
 import { RendezVousService } from '../../core/rendez-vous.service';
+import { Avis, avis, bilanLien } from '../../shared/avis';
+import { AvisComponent } from '../../shared/avis.component';
 
 const TYPES: { valeur: string; libelle: string }[] = [
   { valeur: '', libelle: 'Tout' },
@@ -21,7 +24,7 @@ const TYPES: { valeur: string; libelle: string }[] = [
 @Component({
   selector: 'app-a-traiter',
   standalone: true,
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, AvisComponent],
   template: `
 <div class="page">
   <div class="page-header">
@@ -36,6 +39,7 @@ const TYPES: { valeur: string; libelle: string }[] = [
     </div>
   </div>
   @if (erreur()) { <p class="error-msg" role="alert">{{ erreur() }}</p> }
+  <app-avis [avis]="echec()" />
   @if (info()) { <p class="success-msg" role="status">{{ info() }}</p> }
   <section class="card">
     @if (!elements().length && !erreur()) { <p class="empty-msg">Rien à traiter. Tout est à jour.</p> }
@@ -75,6 +79,7 @@ export class ATraiterComponent implements OnInit {
   protected total = signal(0);
   protected erreur = signal('');
   protected info = signal('');
+  protected echec = signal<Avis | null>(null);
   private rdvApi = inject(RendezVousService);
 
   ngOnInit(): void { this.charger(); }
@@ -83,10 +88,15 @@ export class ATraiterComponent implements OnInit {
   envoyerLien(e: ElementATraiter): void {
     const a = e.action;
     if (!a) return;
-    const appel = a.lien_id ? this.rdvApi.renvoyerLienPaiement(a.rdv, a.lien_id) : this.rdvApi.creerLienPaiement(a.rdv, { envoyer_email: true });
+    const appel: Observable<LienPaiement & Partial<AvisEnvoi>> = a.lien_id ? this.rdvApi.renvoyerLienPaiement(a.rdv, a.lien_id) : this.rdvApi.creerLienPaiement(a.rdv, { envoyer_email: true });
     appel.subscribe({
-      next: () => { this.info.set('Lien de paiement envoyé au client.'); this.erreur.set(''); this.charger(); },
-      error: err => { this.erreur.set(messageErreur(err)); this.info.set(''); },
+      next: l => {
+        const b = l.message ? bilanLien({ ...l, envoye_le: null }, true, window.location.origin) : null;
+        this.info.set(b ? b.fait : 'Lien de paiement envoyé au client.');
+        this.echec.set(b?.avis ?? null);
+        this.charger();
+      },
+      error: err => { this.info.set(''); this.echec.set(avis(messageErreur(err), err?.error, window.location.origin)); },
     });
   }
 

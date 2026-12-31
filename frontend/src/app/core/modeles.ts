@@ -124,6 +124,8 @@ export interface ElementATraiter {
 }
 export type NatureLien = 'arrhes' | 'acompte' | 'solde';
 export interface LienPaiement { id: number; url: string; nature: NatureLien; montant: Montant; envoye_le: string | null; cree_le: string; }
+/** Réponses qui disent pourquoi un email n'est pas parti (`message` vide : rien à signaler). */
+export interface AvisEnvoi { message: string; manage_url?: string; manage_label?: string; }
 export interface Annulation {
   id: number; rendez_vous: number; rdv_code: string; date: string; initiative: string; issue_avance: string;
   montant_concerne: Montant; motif: string; nouveau_rdv: number | null;

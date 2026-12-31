@@ -32,6 +32,8 @@ from .test_aide import *  # noqa: F401,F403
 from .test_lab_ai_identite import *  # noqa: F401,F403
 from .test_lab_ai import *  # noqa: F401,F403
 from .test_enregistrer_ia import *  # noqa: F401,F403
+from .test_lab_mail import *  # noqa: F401,F403
+from .test_emails import *  # noqa: F401,F403
 from .test_nettoyage import *  # noqa: F401,F403
 from .test_sites import *  # noqa: F401,F403
 from .test_publication import *  # noqa: F401,F403

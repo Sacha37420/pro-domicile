@@ -1763,7 +1763,7 @@ Une clé d'API se règle dans l'environnement du projet (lab-admin), jamais dans
 ## 9. Fichiers et emails
 
 Fichiers des utilisateurs : `BonCadeau.pdf`, `Facture.pdf`, `AttestationPlateforme.document`, `Achat.piece`, `Incident.piece`, `Import.fichier`, `IllustrationAide.fichier` — Tout fichier d'utilisateur passe par l'API du service storage du lab ; le modèle garde le chemin. Jamais de `FileField`, de volume média ni de blob en base.
-Emails : l'app en envoie — `send_mail` de Django, compte d'envoi réglé dans lab-admin, rien dans le dépôt.
+Emails : l'app en envoie — par oauth-hub, avec le compte réglé par chacun dans oauth-hub (« Mon email »), rien dans le dépôt (DECISIONS.md, D27).
 
 ## 10. Ce que le lab fournit
 

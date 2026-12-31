@@ -23,7 +23,10 @@ class Conflit(Exception):
 
 
 def gestionnaire(exc, context):
+    from .lab_mail import LabMailError
     from .models import PaiementImmuable
+    if isinstance(exc, LabMailError):
+        return Response(exc.as_dict(), status=exc.status_code)
     if isinstance(exc, PaiementImmuable):
         return Response({'detail': str(exc)}, status=status.HTTP_409_CONFLICT)
     if isinstance(exc, Conflit):

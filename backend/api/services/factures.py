@@ -2,16 +2,16 @@
 import logging
 from decimal import ROUND_HALF_UP, Decimal
 
-from django.core.mail import send_mail
 from django.db import transaction
 from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from .. import storage_client
 from ..erreurs import Conflit
+from ..lab_mail import LabMailError
 from ..models import Facture, ProfilPro, SequenceFacture
 from ..models.base import taux
-from . import crochets, pdf
+from . import crochets, emails, pdf
 
 logger = logging.getLogger(__name__)
 ZERO = Decimal('0')
@@ -113,39 +113,83 @@ def lignes_pdf(f: Facture) -> list[tuple[str, int, bool]]:
     return lignes
 
 
+def _verrouiller(f: Facture) -> Facture:
+    return Facture.objects.select_for_update(of=('self',)).select_related('client', 'rendez_vous').get(pk=f.pk)
+
+
+def _refuser(f: Facture) -> None:
+    raise Conflit(f'Action impossible : la facture est déjà « {f.get_statut_display().lower()} ». '
+                  'Seule une facture émise peut encore être envoyée par email.', statut=f.statut)
+
+
+def _exiger_email(f: Facture) -> None:
+    if not f.client.email:
+        raise ValidationError({'envoyer_email': 'Ce client n’a pas d’email.'})
+
+
+def _numeroter(f: Facture, profil: ProfilPro) -> bytes:
+    """brouillon → emise, en base seulement : numéro, totaux et mentions figés. Rend le PDF à déposer."""
+    if f.rendez_vous_id and f.type == 'facture':
+        f.totaux_par_taux, f.total_ttc = totaux_du_rdv(f.rendez_vous)
+    f.numero = prochain_numero(f.owner_email, profil.prefixe_facture, f.date.year)
+    f.mentions = mentions(profil, f)
+    f.statut = 'emise'
+    f.save()
+    return pdf.document(lignes_pdf(f))
+
+
+def _deposer_pdf(f: Facture, contenu: bytes) -> str:
+    """Dépose le PDF dans storage ; rend la raison d'un échec, ou ''."""
+    try:
+        f.pdf = storage_client.deposer(f.owner_email, f'factures/{f.numero}.pdf', contenu, 'application/pdf')
+    except storage_client.StorageIndisponible as exc:
+        # Le numéro reste attribué (pas de trou) ; le PDF pourra être régénéré (DECISIONS.md, D4).
+        return str(exc)
+    f.save(update_fields=['pdf'])
+    return ''
+
+
 @transaction.atomic
-def emettre(f: Facture, envoyer_email: bool = False) -> dict:
-    """brouillon → emise (numéro, totaux figés, PDF) ; → envoyee si l'email part."""
-    f = Facture.objects.select_for_update(of=('self',)).select_related('client', 'rendez_vous').get(pk=f.pk)
-    profil = exiger_module(f.owner_email)
-    message = ''
-    if f.statut == 'brouillon':
-        if f.rendez_vous_id and f.type == 'facture':
-            f.totaux_par_taux, f.total_ttc = totaux_du_rdv(f.rendez_vous)
-        f.numero = prochain_numero(f.owner_email, profil.prefixe_facture, f.date.year)
-        f.mentions = mentions(profil, f)
-        f.statut = 'emise'
-        f.save()
-        try:
-            chemin = f'factures/{f.numero}.pdf'
-            f.pdf = storage_client.deposer(f.owner_email, chemin, pdf.document(lignes_pdf(f)), 'application/pdf')
-            f.save(update_fields=['pdf'])
-        except storage_client.StorageIndisponible as exc:
-            # Le numéro reste attribué (pas de trou) ; le PDF pourra être régénéré (DECISIONS.md, D4).
-            message = str(exc)
-    elif f.statut != 'emise' or not envoyer_email:
-        raise Conflit(f'Action impossible : la facture est déjà « {f.get_statut_display().lower()} ». '
-                      'Seule une facture émise peut encore être envoyée par email.', statut=f.statut)
-    if envoyer_email:
-        if not f.client.email:
-            raise ValidationError({'envoyer_email': 'Ce client n’a pas d’email.'})
-        send_mail(subject=f"{'Avoir' if f.type == 'avoir' else 'Facture'} {f.numero}",
-                  message=f'Bonjour,\n\nVotre {"avoir" if f.type == "avoir" else "facture"} n° {f.numero} '
-                          f'du {f.date:%d/%m/%Y} : {f.total_ttc} € TTC.\n\n{(f.mentions or {}).get("emetteur", "")}',
-                  from_email=None, recipient_list=[f.client.email])
-        f.statut = 'envoyee'
-        f.save(update_fields=['statut'])
-    return {'numero': f.numero, 'statut': f.statut, 'pdf': f.pdf or None, 'message': message}
+def _envoyer(f: Facture, profil: ProfilPro, request) -> dict:
+    """emise → envoyee, seulement si l'email est parti. Le verrou de ligne évite un double envoi."""
+    f = _verrouiller(f)
+    if f.statut != 'emise':
+        _refuser(f)
+    _exiger_email(f)
+    avoir_ = f.type == 'avoir'
+    try:
+        emails.envoyer_au_client(
+            profil, f.owner_email, f.client.email, f"{'Avoir' if avoir_ else 'Facture'} {f.numero}",
+            f'Bonjour,\n\nVotre {"avoir" if avoir_ else "facture"} n° {f.numero} '
+            f'du {f.date:%d/%m/%Y} : {f.total_ttc} € TTC.\n\n{(f.mentions or {}).get("emetteur", "")}', request)
+    except LabMailError as exc:
+        return emails.avis(exc)
+    f.statut = 'envoyee'
+    f.save(update_fields=['statut'])
+    return {}
+
+
+def emettre(f: Facture, envoyer_email: bool = False, request=None) -> dict:
+    """brouillon → emise (numéro, totaux figés, PDF) ; → envoyee si l'email part.
+
+    Trois temps, chacun validé en base avant le suivant (DECISIONS.md, D27) : le numéro, le PDF
+    (storage), l'email. Un échec du PDF ou de l'email n'annule rien : la raison est dans `message`."""
+    with transaction.atomic():
+        f = _verrouiller(f)
+        profil = exiger_module(f.owner_email)
+        nouvelle = f.statut == 'brouillon'
+        if not nouvelle and not (envoyer_email and f.statut == 'emise'):
+            _refuser(f)
+        if envoyer_email:
+            _exiger_email(f)
+        if nouvelle:
+            contenu = _numeroter(f, profil)
+    messages = [_deposer_pdf(f, contenu)] if nouvelle else []
+    avis = _envoyer(f, profil, request) if envoyer_email else {}
+    messages.append(avis.pop('message', ''))
+    f.refresh_from_db(fields=['statut', 'pdf'])
+    return {'numero': f.numero, 'statut': f.statut, 'pdf': f.pdf or None,
+            'message': ' '.join(m for m in messages if m), **avis}
 
 
 @transaction.atomic
@@ -165,10 +209,13 @@ def effets_cloture(rdv, corps: dict, resultat: dict, acces) -> None:
     """Facture à la clôture si demandée et si le module est actif."""
     if not corps.get('facturer'):
         return
-    exiger_module(rdv.owner_email)
+    profil = exiger_module(rdv.owner_email)
     f = creer_depuis_rdv(rdv, rdv.owner_email)
-    emettre(f)
+    contenu = _numeroter(f, profil)
     resultat['facture'] = f.pk
+    # Le PDF ne part dans storage qu'une fois la clôture validée : un effet suivant (stock…) peut
+    # encore tout annuler, et le numéro resservirait alors pour une autre facture.
+    transaction.on_commit(lambda: _deposer_pdf(f, contenu), robust=True)
 
 
 crochets.CLOTURE_EFFETS.append(effets_cloture)
