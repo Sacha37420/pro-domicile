@@ -216,7 +216,7 @@ revoir**. Ce fichier ne remplace pas `FEUILLE_DE_ROUTE.md` : il en explique les 
     rien n'est écrit (le RDV reste dans son état).
 - **Factures.**
   - Le PDF est minimal : une page, police standard WinAnsi, généré sans dépendance.
-  - L'email part par `send_mail` **sans pièce jointe** : le PDF reste dans storage.
+  - L'email part **sans pièce jointe** : le PDF reste dans storage (envoi : voir D27).
   - Une route `GET /api/factures/{id}/pdf/`, derrière l'authentification, relit le PDF dans
     storage. Le navigateur ne parle qu'à l'API, le jeton passe en en-tête.
   - Si storage est indisponible à l'émission, le numéro reste attribué (pas de trou) et le
@@ -796,7 +796,7 @@ revoir**. Ce fichier ne remplace pas `FEUILLE_DE_ROUTE.md` : il en explique les 
   - Montant ≤ 0 ou supérieur au reste à payer : 400.
   - RDV clôturé, annulé, non honoré ou ignoré : 409. Stripe non connecté : 409.
   - Le comptable peut lire les liens, mais ne les crée pas.
-- **Email.** `send_mail` de Django, au client du RDV, avec le lien, la nature et son explication.
+- **Email.** Envoyé par oauth-hub (voir D27), au client du RDV, avec le lien, la nature et son explication.
   Un client sans email : 400 (« copiez le lien »).
 - **Relance.** « À traiter » (calculé à chaque lecture) montre les avances non payées à moins de
   `delai_relance_avance_heures`, avec un bouton « Renvoyer le lien », ou « Envoyer un lien » s'il
@@ -1005,3 +1005,24 @@ Choix laissés ouverts par le contrat du chantier `pro-domicile-pages` (v1, § 8
   « prévu » : annulation enregistrée, sort de l'avance, événement retiré de l'agenda quand l'app fait
   foi. L'écran le proposait déjà (D10), le serveur répondait 409.
 - « Ignorer » reste le geste pour un événement importé qui n'est pas un rendez-vous.
+
+## D27 — Emails envoyés par oauth-hub (2026-12-31, décision du professionnel)
+
+- Jusqu'ici aucun compte d'envoi n'était réglé : les emails restaient dans le journal du conteneur, et la
+  facture passait quand même à « envoyée ».
+- **Compte d'envoi** : celui de la personne connectée, réglé dans oauth-hub (« Mon email ») ; sinon celui
+  du propriétaire de l'app, sinon le compte de repli du lab. L'app n'a plus aucun réglage SMTP
+  (`api/lab_mail.py`, copie identique du gabarit du lab).
+- **Ce que voit le client** : la raison sociale comme nom d'expéditeur (« Pro Domicile » si elle est vide),
+  et ses réponses vont à l'email du professionnel (`services/emails.py`).
+- **Un échec d'envoi n'annule rien et se voit.**
+  - Facture : elle reste « émise », numéro et PDF gardés ; `POST /api/factures/{id}/emettre/` répond 200
+    avec la raison dans `message`. « Envoyer par email » permet de réessayer.
+  - Lien de paiement créé : 201, le lien est rendu, `envoye_le` vide, raison dans `message`.
+  - Renvoi d'un lien : 502 (504 si oauth-hub n'a pas répondu à temps), `{"code": "mail_error", "detail"}`.
+  - `manage_url` et `manage_label` accompagnent la raison quand elle se corrige dans oauth-hub ; l'écran
+    en fait un lien, suivi seulement sous `/oauth-hub/`.
+- **Rien n'est annulé en base après un effet externe.** Émission en trois temps, chacun validé avant le
+  suivant : numéro, PDF dans storage, email. Le lien Stripe est enregistré avant l'envoi. À la clôture qui
+  facture, le PDF n'est déposé qu'une fois la clôture validée.
+- Un client sans email est refusé (400) avant tout effet : la facture reste en brouillon.

@@ -4,6 +4,8 @@ import { ContexteService } from '../../core/contexte.service';
 import { messageErreur } from '../../core/erreurs';
 import { LienPaiement, NatureLien } from '../../core/modeles';
 import { RendezVousService } from '../../core/rendez-vous.service';
+import { Avis, avis, bilanLien } from '../../shared/avis';
+import { AvisComponent } from '../../shared/avis.component';
 import { DateHeurePipe, EurosPipe } from '../../shared/format';
 
 /** « Lien de paiement » de la fiche RDV : crée un lien Stripe (avance ou solde) qui porte le RDV —
@@ -11,11 +13,11 @@ import { DateHeurePipe, EurosPipe } from '../../shared/format';
 @Component({
   selector: 'app-lien-paiement',
   standalone: true,
-  imports: [FormsModule, EurosPipe, DateHeurePipe],
+  imports: [FormsModule, EurosPipe, DateHeurePipe, AvisComponent],
   template: `
 <section class="card" aria-labelledby="t-lien">
   <h2 id="t-lien" class="titre-carte">Lien de paiement</h2>
-  @if (erreur()) { <p class="error-msg" role="alert">{{ erreur() }}</p> }
+  <app-avis [avis]="echec()" />
   @if (info()) { <p class="success-msg" role="status">{{ info() }}</p> }
   @if (!ctx.lectureSeule() && actif()) {
     <form class="ligne" (ngSubmit)="creer()">
@@ -55,7 +57,7 @@ export class LienPaiementComponent implements OnInit {
   readonly rdv = input.required<number>();
   readonly actif = input(true);
   protected liens = signal<LienPaiement[]>([]);
-  protected erreur = signal('');
+  protected echec = signal<Avis | null>(null);
   protected info = signal('');
   protected enCours = signal(false);
   protected nature: NatureLien | '' = '';
@@ -67,21 +69,27 @@ export class LienPaiementComponent implements OnInit {
   charger(): void { this.api.liensPaiement(this.rdv()).subscribe({ next: l => this.liens.set(l), error: () => {} }); }
 
   creer(): void {
+    const email = this.envoyerEmail;
     this.enCours.set(true);
     this.api.creerLienPaiement(this.rdv(), { ...(this.nature ? { nature: this.nature } : {}),
                                              ...(this.montant ? { montant: this.montant.replace(',', '.') } : {}),
-                                             envoyer_email: this.envoyerEmail }).subscribe({
-      next: l => { this.enCours.set(false); this.erreur.set('');
-                   this.info.set(l.envoye_le ? 'Lien créé et envoyé au client.' : 'Lien créé : copiez-le pour l’envoyer.');
+                                             envoyer_email: email }).subscribe({
+      next: l => { const b = bilanLien(l, email, window.location.origin);
+                   this.enCours.set(false); this.info.set(b.fait); this.echec.set(b.avis);
                    this.montant = ''; this.charger(); },
-      error: e => { this.enCours.set(false); this.erreur.set(messageErreur(e)); this.info.set(''); },
+      error: e => { this.enCours.set(false); this.refus(e); },
     });
+  }
+
+  private refus(e: unknown): void {
+    this.info.set('');
+    this.echec.set(avis(messageErreur(e), (e as { error?: unknown } | null)?.error, window.location.origin));
   }
 
   renvoyer(l: LienPaiement): void {
     this.api.renvoyerLienPaiement(this.rdv(), l.id).subscribe({
-      next: () => { this.info.set('Lien envoyé au client.'); this.erreur.set(''); this.charger(); },
-      error: e => { this.erreur.set(messageErreur(e)); this.info.set(''); },
+      next: () => { this.info.set('Lien envoyé au client.'); this.echec.set(null); this.charger(); },
+      error: e => this.refus(e),
     });
   }
 

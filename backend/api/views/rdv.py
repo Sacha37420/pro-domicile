@@ -227,10 +227,10 @@ class RendezVousViewSet(ProViewSet):
                 lien = rdv.liens_paiement.filter(pk=renvoyer).first()
                 if lien is None:
                     raise NotFound('Lien introuvable pour ce RDV.')
-                svc_liens.envoyer(lien)
+                svc_liens.envoyer(lien, request)
                 return Response(svc_liens.reponse(lien))
             r = svc_liens.creer_lien(rdv, d.get('nature') or None, d.get('montant'),
-                                     str(d.get('envoyer_email', '')).lower() in ('true', '1', 'on'))
+                                     str(d.get('envoyer_email', '')).lower() in ('true', '1', 'on'), request)
         except ErreurStripe as exc:
             raise Conflit(exc.message)
         return Response(r, status=201)

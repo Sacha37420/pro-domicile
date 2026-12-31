@@ -249,7 +249,7 @@ class FactureViewSet(ProViewSet):
     @action(detail=True, methods=['post'])
     def emettre(self, request, pk=None):
         exiger_proprietaire(request)
-        return Response(svc_factures.emettre(self.get_object(), vrai(request.data.get('envoyer_email', False))))
+        return Response(svc_factures.emettre(self.get_object(), vrai(request.data.get('envoyer_email', False)), request))
 
     @action(detail=True, methods=['get'])
     def pdf(self, request, pk=None):

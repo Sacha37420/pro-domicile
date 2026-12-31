@@ -6,13 +6,15 @@ import { ContexteService } from '../../core/contexte.service';
 import { messageErreur } from '../../core/erreurs';
 import { Client, Facture, LIBELLES_STATUT_FACTURE } from '../../core/modeles';
 import { FacturesService } from '../../core/paiements.service';
+import { Avis, bilanFacture } from '../../shared/avis';
+import { AvisComponent } from '../../shared/avis.component';
 import { EurosPipe, isoJour } from '../../shared/format';
 
 /** Factures et avoirs : brouillon, émission (numéro sans trou, PDF), envoi par email, avoir. */
 @Component({
   selector: 'app-factures',
   standalone: true,
-  imports: [FormsModule, RouterLink, EurosPipe],
+  imports: [FormsModule, RouterLink, EurosPipe, AvisComponent],
   template: `
 <div class="page">
   <div class="page-header">
@@ -22,6 +24,7 @@ import { EurosPipe, isoJour } from '../../shared/format';
     }
   </div>
   @if (message()) { <p class="success-msg" role="status">{{ message() }}</p> }
+  <app-avis [avis]="avis()" />
   @if (erreur()) { <p class="error-msg" role="alert">{{ erreur() }}</p> }
 
   @if (ouvert()) {
@@ -115,6 +118,7 @@ export class FacturesComponent implements OnInit {
   protected suivante = signal(false);
   protected erreur = signal('');
   protected message = signal('');
+  protected avis = signal<Avis | null>(null);
   protected ouvert = signal(false);
   protected statut = '';
   protected type = '';
@@ -136,8 +140,8 @@ export class FacturesComponent implements OnInit {
     });
   }
 
-  private fait(texte: string): void { this.erreur.set(''); this.message.set(texte); this.charger(); }
-  private echec(e: unknown): void { this.message.set(''); this.erreur.set(messageErreur(e)); }
+  private fait(texte: string, avis: Avis | null = null): void { this.avis.set(avis); this.erreur.set(''); this.message.set(texte); this.charger(); }
+  private echec(e: unknown): void { this.avis.set(null); this.message.set(''); this.erreur.set(messageErreur(e)); }
 
   ouvrir(): void {
     this.ouvert.set(true);
@@ -154,7 +158,7 @@ export class FacturesComponent implements OnInit {
 
   emettre(f: Facture, email: boolean): void {
     this.api.emettre(f.id, email).subscribe({
-      next: r => this.fait(r.message ? `Facture ${r.numero} émise. ${r.message}` : email ? `Facture ${r.numero} envoyée.` : `Facture ${r.numero} émise.`),
+      next: r => { const b = bilanFacture(r, email, window.location.origin); this.fait(b.fait, b.avis); },
       error: e => this.echec(e),
     });
   }
